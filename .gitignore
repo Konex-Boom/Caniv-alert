@@ -1,0 +1,33 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.flutter_plugins
+.packages
+build/
+
+# Android / iOS
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea/
+captures/
+.externalNativeBuild
+.cxx
+debug.keystore
+Pods/
+
+# Environnement / secrets
+.env
+
+# Logs et crash dumps
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# Divers
+.DS_Store
+Water Splash.json
+*.json.map
+CanivAlert_Icon_Pack_White_BG/
