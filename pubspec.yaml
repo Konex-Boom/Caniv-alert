@@ -1,0 +1,68 @@
+name: caniv_alert
+description: "Application mobile citoyenne de signalement de caniveaux obstrues avec fonctionnement hors ligne."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Base de donnees locale SQLite
+  sqflite: ^2.3.3+1
+  sqflite_common_ffi_web: ^0.4.5
+  path: ^1.9.0
+
+  # Backend distant & synchronisation
+  supabase_flutter: ^2.5.6
+
+  # Connexion Google
+  google_sign_in: ^6.2.2
+
+  # Gestion d'etat
+  provider: ^6.1.2
+
+  # GPS & Localisation
+  geolocator: ^12.0.0
+
+  # Prise de photo & selection d'image
+  image_picker: ^1.1.2
+
+  # Compression des photos avant envoi à Supabase
+  image: ^4.2.0
+
+  # Appels HTTP vers l'API IA (OpenRouter)
+  http: ^1.2.2
+
+  # Carte OpenStreetMap
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+
+  # Session persistante (rester connecté H24)
+  shared_preferences: ^2.2.2
+
+  # Detection de l'etat du reseau pour synchronisation automatique
+  connectivity_plus: ^6.0.3
+
+  # Formatage de dates et chaines
+  intl: ^0.19.0
+
+  # Animations Lottie
+  lottie: ^3.3.2
+
+  # Icones standard
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo_canivalert.png
+    - assets/water_splash.json
+    - assets/google_icon.png
