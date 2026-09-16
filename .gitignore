@@ -31,3 +31,6 @@ replay_pid*.log
 Water Splash.json
 *.json.map
 CanivAlert_Icon_Pack_White_BG/
+
+# Documents personnels (local uniquement, jamais poussés)
+docs/
