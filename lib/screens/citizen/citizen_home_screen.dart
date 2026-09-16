@@ -729,9 +729,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
           if (showAction)
             GestureDetector(
               onTap: onAction,
-              child: Row(
+              child: const Row(
                 children: [
-                  const Text(
+                  Text(
                     "Voir tout",
                     style: TextStyle(
                       color: AppConstants.primaryBlue,
@@ -739,8 +739,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                       fontSize: 13,
                     ),
                   ),
-                  const SizedBox(width: 2),
-                  const Icon(
+                  SizedBox(width: 2),
+                  Icon(
                     Icons.chevron_right_rounded,
                     color: AppConstants.primaryBlue,
                     size: 18,

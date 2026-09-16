@@ -557,17 +557,17 @@ class _LoginScreenState extends State<LoginScreen>
         if (value == 'clear') _handleClearLocalData();
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        const PopupMenuItem(
           value: 'clear',
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.delete_outline_rounded,
                 size: 18,
                 color: AppConstants.dangerRed,
               ),
-              const SizedBox(width: 12),
-              const Text(
+              SizedBox(width: 12),
+              Text(
                 "Effacer les données locales",
                 style: TextStyle(fontSize: 13),
               ),

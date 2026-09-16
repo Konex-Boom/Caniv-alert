@@ -825,9 +825,9 @@ class _NewReportScreenState extends State<NewReportScreen>
         color: AppConstants.primaryBlue.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
+      child: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
+        children: [
           Icon(
             Icons.offline_pin_rounded,
             size: 16,
