@@ -49,9 +49,6 @@ dependencies:
   # Formatage de dates et chaines
   intl: ^0.19.0
 
-  # Animations Lottie
-  lottie: ^3.3.2
-
   # Icones standard
   cupertino_icons: ^1.0.8
 
@@ -64,5 +61,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo_canivalert.png
-    - assets/water_splash.json
     - assets/google_icon.png
