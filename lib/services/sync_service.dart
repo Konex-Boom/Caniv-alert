@@ -1,17 +1,19 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+
 import '../database/db_helper.dart';
 import 'supabase_service.dart';
 
 /// États possibles du processus de synchronisation
 enum SyncStatus {
-  idle,       // En attente / Inactif
-  checking,   // Vérification du réseau
-  syncing,    // Synchronisation en cours (push/pull)
-  success,    // Synchronisation achevée avec succès
-  error,      // Erreur survenue pendant la synchronisation
-  offline,    // Aucune connexion Internet
+  idle, // En attente / Inactif
+  checking, // Vérification du réseau
+  syncing, // Synchronisation en cours (push/pull)
+  success, // Synchronisation achevée avec succès
+  error, // Erreur survenue pendant la synchronisation
+  offline, // Aucune connexion Internet
 }
 
 /// Résultat détaillé d'une tentative de synchronisation
@@ -50,8 +52,11 @@ class SyncService {
   bool get isSyncing => _isSyncing;
 
   // Notifiers réactifs pour mettre à jour l'UI en direct
-  final ValueNotifier<SyncStatus> statusNotifier = ValueNotifier<SyncStatus>(SyncStatus.idle);
-  final ValueNotifier<SyncResult?> lastResultNotifier = ValueNotifier<SyncResult?>(null);
+  final ValueNotifier<SyncStatus> statusNotifier = ValueNotifier<SyncStatus>(
+    SyncStatus.idle,
+  );
+  final ValueNotifier<SyncResult?> lastResultNotifier =
+      ValueNotifier<SyncResult?>(null);
 
   /// Démarre l'écouteur automatique de connectivité réseau
   void startAutoSyncListener({Function()? onSyncCompleted}) {
@@ -59,9 +64,13 @@ class SyncService {
     _subscription = _connectivity.onConnectivityChanged.listen((results) async {
       final isOnlineNow = results.any((r) => r != ConnectivityResult.none);
       if (isOnlineNow && !_isSyncing) {
-        debugPrint("📶 [SyncService] Rétablissement de la connexion réseau détecté !");
-        debugPrint("🚀 [SyncService] Lancement de la synchronisation automatique en tâche de fond...");
-        
+        debugPrint(
+          "📶 [SyncService] Rétablissement de la connexion réseau détecté !",
+        );
+        debugPrint(
+          "🚀 [SyncService] Lancement de la synchronisation automatique en tâche de fond...",
+        );
+
         final result = await synchronize(isAuto: true);
         if (onSyncCompleted != null && result.success) {
           onSyncCompleted();
@@ -95,110 +104,137 @@ class SyncService {
       );
     }
 
-    statusNotifier.value = SyncStatus.checking;
-
-    // 1. Vérification de la connectivité réseau
-    final online = await isOnline();
-    if (!online) {
-      statusNotifier.value = SyncStatus.offline;
-      final res = SyncResult(
-        success: false,
-        syncedReports: 0,
-        syncedInterventions: 0,
-        message: "Aucune connexion Internet disponible. Les données sont conservées en sécurité dans SQLite.",
-      );
-      lastResultNotifier.value = res;
-      return res;
-    }
-
-    // 2. Vérification de la configuration Supabase
-    if (!SupabaseService.instance.isConfigured) {
-      statusNotifier.value = SyncStatus.idle;
-      final res = SyncResult(
-        success: false,
-        syncedReports: 0,
-        syncedInterventions: 0,
-        message: "Configuration Supabase manquante dans constants.dart (Mode local actif).",
-      );
-      lastResultNotifier.value = res;
-      return res;
-    }
-
     _isSyncing = true;
-    statusNotifier.value = SyncStatus.syncing;
-    int syncedReportsCount = 0;
-    int syncedInterventionsCount = 0;
-
     try {
-      final db = DBHelper.instance;
-      final sb = SupabaseService.instance;
+      statusNotifier.value = SyncStatus.checking;
 
-      // -----------------------------------------------------------------------
-      // ÉTAPE 1 : PUSH LOCAL -> DISTANT (Signalements créés hors ligne)
-      // -----------------------------------------------------------------------
-      final unsyncedReports = await db.getUnsyncedReports();
-      debugPrint("📤 [SyncService] ${unsyncedReports.length} signalement(s) local(aux) à synchroniser vers Supabase.");
+      // 1. Vérification de la connectivité réseau
+      final online = await isOnline();
+      if (!online) {
+        statusNotifier.value = SyncStatus.offline;
+        final res = SyncResult(
+          success: false,
+          syncedReports: 0,
+          syncedInterventions: 0,
+          message: "Aucune connexion Internet disponible. Les données sont conservées en sécurité dans SQLite.",
+        );
+        lastResultNotifier.value = res;
+        return res;
+      }
 
-      for (final report in unsyncedReports) {
-        final pushed = await sb.pushReport(report);
-        if (pushed) {
-          await db.markReportAsSynced(report.id);
-          syncedReportsCount++;
+      // 2. Vérification de la configuration Supabase
+      if (!SupabaseService.instance.isConfigured) {
+        statusNotifier.value = SyncStatus.idle;
+        final res = SyncResult(
+          success: false,
+          syncedReports: 0,
+          syncedInterventions: 0,
+          message: "Configuration Supabase manquante dans constants.dart (Mode local actif).",
+        );
+        lastResultNotifier.value = res;
+        return res;
+      }
+
+      statusNotifier.value = SyncStatus.syncing;
+      int syncedReportsCount = 0;
+      int syncedInterventionsCount = 0;
+
+      try {
+        final db = DBHelper.instance;
+        final sb = SupabaseService.instance;
+        final user = sb.client?.auth.currentUser;
+        if (user == null) throw StateError('Connectez-vous pour synchroniser.');
+        final isAdmin = user.appMetadata['role'] == 'admin';
+
+        // -----------------------------------------------------------------------
+        // ÉTAPE 1 : PUSH LOCAL -> DISTANT (Signalements créés hors ligne)
+        // -----------------------------------------------------------------------
+        final unsyncedReports = (await db.getUnsyncedReports())
+            .where((r) => r.userId == user.id || isAdmin)
+            .toList();
+        debugPrint(
+          "📤 [SyncService] ${unsyncedReports.length} signalement(s) local(aux) à synchroniser vers Supabase.",
+        );
+
+        for (final report in unsyncedReports) {
+          final pushed = await sb.pushReport(report);
+          if (pushed) {
+            syncedReportsCount++;
+          }
         }
-      }
 
-      // -----------------------------------------------------------------------
-      // ÉTAPE 2 : PUSH LOCAL -> DISTANT (Interventions créées hors ligne)
-      // -----------------------------------------------------------------------
-      final unsyncedInterventions = await db.getUnsyncedInterventions();
-      debugPrint("📤 [SyncService] ${unsyncedInterventions.length} intervention(s) locale(s) à synchroniser vers Supabase.");
+        // -----------------------------------------------------------------------
+        // ÉTAPE 2 : PUSH LOCAL -> DISTANT (Interventions créées hors ligne)
+        // -----------------------------------------------------------------------
+        final unsyncedInterventions = (await db.getUnsyncedInterventions())
+            .where((i) => i.adminId == user.id)
+            .toList();
+        debugPrint(
+          "📤 [SyncService] ${unsyncedInterventions.length} intervention(s) locale(s) à synchroniser vers Supabase.",
+        );
 
-      for (final intervention in unsyncedInterventions) {
-        final pushed = await sb.pushIntervention(intervention);
-        if (pushed) {
-          await db.markInterventionAsSynced(intervention.id);
-          syncedInterventionsCount++;
+        for (final intervention in unsyncedInterventions) {
+          final pushed = await sb.pushIntervention(intervention);
+          if (pushed) {
+            await db.markInterventionAsSynced(intervention.id);
+            syncedInterventionsCount++;
+          }
         }
+
+        // -----------------------------------------------------------------------
+        // ÉTAPE 3 : PULL DISTANT -> LOCAL (Téléchargement des données récentes)
+        // -----------------------------------------------------------------------
+        final remoteReports = await sb.fetchAllReports();
+        for (final remoteReport in remoteReports) {
+          // Sauvegarde ou fusion locale avec indicateur synchronisé
+          await db.mergeRemoteReport(remoteReport);
+        }
+
+        final remainingReports = (await db.getUnsyncedReports())
+            .where((r) => r.userId == user.id || isAdmin)
+            .toList();
+        final remainingInterventions = (await db.getUnsyncedInterventions())
+            .where((i) => i.adminId == user.id)
+            .toList();
+        final complete =
+            remainingReports.isEmpty && remainingInterventions.isEmpty;
+        final successMsg =
+            "Synchronisation réussie : $syncedReportsCount signalement(s) et $syncedInterventionsCount intervention(s) traités.";
+        final message = complete
+            ? successMsg
+            : 'Synchronisation partielle : des données restent à envoyer.';
+        debugPrint(message);
+
+        final result = SyncResult(
+          success: complete,
+          syncedReports: syncedReportsCount,
+          syncedInterventions: syncedInterventionsCount,
+          message: message,
+        );
+
+        statusNotifier.value = complete ? SyncStatus.success : SyncStatus.error;
+        lastResultNotifier.value = result;
+        return result;
+      } catch (e) {
+        debugPrint(
+          "❌ [SyncService] Erreur critique pendant la synchronisation : $e",
+        );
+        final result = SyncResult(
+          success: false,
+          syncedReports: syncedReportsCount,
+          syncedInterventions: syncedInterventionsCount,
+          message: "Échec de synchronisation : $e",
+        );
+        statusNotifier.value = SyncStatus.error;
+        lastResultNotifier.value = result;
+        return result;
       }
-
-      // -----------------------------------------------------------------------
-      // ÉTAPE 3 : PULL DISTANT -> LOCAL (Téléchargement des données récentes)
-      // -----------------------------------------------------------------------
-      final remoteReports = await sb.fetchAllReports();
-      for (final remoteReport in remoteReports) {
-        // Sauvegarde ou fusion locale avec indicateur synchronisé
-        await db.insertReport(remoteReport.copyWith(isSynced: true));
-      }
-
-      final successMsg = "Synchronisation réussie : $syncedReportsCount signalement(s) et $syncedInterventionsCount intervention(s) traités.";
-      debugPrint("✅ [SyncService] $successMsg");
-
-      final result = SyncResult(
-        success: true,
-        syncedReports: syncedReportsCount,
-        syncedInterventions: syncedInterventionsCount,
-        message: successMsg,
-      );
-
-      statusNotifier.value = SyncStatus.success;
-      lastResultNotifier.value = result;
-      return result;
-    } catch (e) {
-      debugPrint("❌ [SyncService] Erreur critique pendant la synchronisation : $e");
-      final result = SyncResult(
-        success: false,
-        syncedReports: syncedReportsCount,
-        syncedInterventions: syncedInterventionsCount,
-        message: "Échec de synchronisation : $e",
-      );
-      statusNotifier.value = SyncStatus.error;
-      lastResultNotifier.value = result;
-      return result;
     } finally {
       _isSyncing = false;
       // Revenir à l'état idle après un court instant pour l'affichage visuel
       Future.delayed(const Duration(seconds: 4), () {
-        if (statusNotifier.value == SyncStatus.success || statusNotifier.value == SyncStatus.error) {
+        if (statusNotifier.value == SyncStatus.success ||
+            statusNotifier.value == SyncStatus.error) {
           statusNotifier.value = SyncStatus.idle;
         }
       });

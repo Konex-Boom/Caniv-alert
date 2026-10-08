@@ -1,6 +1,8 @@
-import 'dart:io';
+import 'local_photo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../models/report_model.dart';
 import '../services/location_service.dart';
 import '../utils/constants.dart';
@@ -126,11 +128,14 @@ class ReportCard extends StatelessWidget {
                           Text(
                             isNear
                                 ? "Près de vous · ${LocationService.formatDistance(distanceMeters!.toDouble())}"
-                                : LocationService.formatDistance(distanceMeters!.toDouble()),
+                                : LocationService.formatDistance(
+                                    distanceMeters!.toDouble(),
+                                  ),
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight:
-                                  isNear ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isNear
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                               color: isNear
                                   ? AppConstants.accentGreen
                                   : AppConstants.textSecondary,
@@ -165,24 +170,23 @@ class ReportCard extends StatelessWidget {
         photoPath,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image_rounded, color: AppConstants.textSecondary),
+          child: Icon(
+            Icons.broken_image_rounded,
+            color: AppConstants.textSecondary,
+          ),
         ),
       );
     }
 
-    final file = File(photoPath);
-    if (file.existsSync()) {
-      return Image.file(
-        file,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image_rounded, color: AppConstants.textSecondary),
+    return LocalPhoto(
+      photoPath,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Center(
+        child: Icon(
+          Icons.broken_image_rounded,
+          color: AppConstants.textSecondary,
         ),
-      );
-    }
-
-    return const Center(
-      child: Icon(Icons.image_not_supported_rounded, color: AppConstants.textSecondary),
+      ),
     );
   }
 }

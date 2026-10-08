@@ -1,5 +1,8 @@
+import '../../services/supabase_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../utils/constants.dart';
@@ -49,13 +52,13 @@ class _LoginScreenState extends State<LoginScreen>
       curve: const Interval(0.0, 0.6, curve: Curves.easeOut),
     );
 
-    _slideUp = Tween<Offset>(
-      begin: const Offset(0, 0.08),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _entryController,
-      curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic),
-    ));
+    _slideUp = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _entryController,
+            curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic),
+          ),
+        );
 
     // Animation subtile du logo (flottement lent)
     _floatController = AnimationController(
@@ -97,9 +100,10 @@ class _LoginScreenState extends State<LoginScreen>
 
     if (success) {
       final user = authProvider.currentUser!;
-      await context
-          .read<ReportProvider>()
-          .loadReports(userId: user.id, isAdmin: user.isAdmin);
+      await context.read<ReportProvider>().loadReports(
+        userId: user.id,
+        isAdmin: user.isAdmin,
+      );
 
       if (!mounted) return;
 
@@ -123,9 +127,10 @@ class _LoginScreenState extends State<LoginScreen>
 
     if (success) {
       final user = authProvider.currentUser!;
-      await context
-          .read<ReportProvider>()
-          .loadReports(userId: user.id, isAdmin: user.isAdmin);
+      await context.read<ReportProvider>().loadReports(
+        userId: user.id,
+        isAdmin: user.isAdmin,
+      );
 
       if (!mounted) return;
 
@@ -145,14 +150,27 @@ class _LoginScreenState extends State<LoginScreen>
     final email = _emailController.text.trim();
 
     if (email.isEmpty || !email.contains('@')) {
-      _showError("Saisissez d'abord votre email pour réinitialiser le mot de passe");
+      _showError(
+        "Saisissez d'abord votre email pour réinitialiser le mot de passe",
+      );
       return;
     }
 
-    // À brancher avec Supabase Auth : resetPasswordForEmail
+    try {
+      await SupabaseService.instance.resetPassword(email);
+    } catch (_) {
+      if (mounted)
+        _showError(
+          'Impossible d’envoyer le lien. Réessayez avec une connexion Internet.',
+        );
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text("Un lien de réinitialisation a été envoyé à $email"),
+        content: Text(
+          "Si ce compte existe, un lien de réinitialisation a été envoyé à $email",
+        ),
         backgroundColor: AppConstants.accentGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -179,7 +197,9 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppConstants.dangerRed),
+            style: TextButton.styleFrom(
+              foregroundColor: AppConstants.dangerRed,
+            ),
             child: const Text("Effacer"),
           ),
         ],
@@ -331,7 +351,10 @@ class _LoginScreenState extends State<LoginScreen>
               ),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(20),
@@ -425,9 +448,8 @@ class _LoginScreenState extends State<LoginScreen>
                         size: 20,
                         color: AppConstants.textSecondary,
                       ),
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
 
@@ -596,11 +618,7 @@ class _BackgroundDecoration extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF0B2545),
-                Color(0xFF134074),
-                Color(0xFF0D3060),
-              ],
+              colors: [Color(0xFF0B2545), Color(0xFF134074), Color(0xFF0D3060)],
               stops: [0.0, 0.55, 1.0],
             ),
           ),
@@ -947,11 +965,7 @@ class _GoogleButtonState extends State<_GoogleButton> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(
-              'assets/google_icon.png',
-              width: 20,
-              height: 20,
-            ),
+            Image.asset('assets/google_icon.png', width: 20, height: 20),
             const SizedBox(width: 12),
             Text(
               widget.isLoading ? "Connexion..." : "Continuer avec Google",

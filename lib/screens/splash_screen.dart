@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/auth_provider.dart';
 import '../providers/report_provider.dart';
 import '../services/supabase_service.dart';
@@ -53,6 +54,8 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
+    if (SupabaseService.instance.passwordRecoveryPending) return;
+
     Widget destination;
     if (keepLoggedIn && authProvider.isAuthenticated) {
       destination = authProvider.isAdmin
@@ -62,9 +65,8 @@ class _SplashScreenState extends State<SplashScreen> {
       destination = const LoginScreen();
     }
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => destination),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => destination));
   }
 
   @override

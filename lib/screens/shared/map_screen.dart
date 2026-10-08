@@ -1,11 +1,14 @@
+import '../../widgets/local_photo.dart';
+
 import 'dart:async';
-import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/report_model.dart';
 import '../../providers/report_provider.dart';
 import '../../services/location_service.dart';
@@ -92,7 +95,8 @@ class _MapScreenState extends State<MapScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                  "Position indisponible : active le GPS et autorise la localisation."),
+                "Position indisponible : active le GPS et autorise la localisation.",
+              ),
             ),
           );
         }
@@ -182,33 +186,39 @@ class _MapScreenState extends State<MapScreen> {
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            StatusBadge(status: report.status),
-                          ],
+                          children: [StatusBadge(status: report.status)],
                         ),
                         const SizedBox(height: 6),
                         ObstructionBadge(level: report.obstructionLevel),
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(Icons.calendar_today_rounded,
-                                size: 11, color: AppConstants.textSecondary),
+                            const Icon(
+                              Icons.calendar_today_rounded,
+                              size: 11,
+                              color: AppConstants.textSecondary,
+                            ),
                             const SizedBox(width: 4),
-                            Text(formattedDate,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppConstants.textSecondary)),
+                            Text(
+                              formattedDate,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppConstants.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                         if (distanceMeters != null) ...[
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Icon(Icons.near_me_rounded,
-                                  size: 13,
-                                  color: distanceMeters < 2000
-                                      ? AppConstants.accentGreen
-                                      : AppConstants.textSecondary),
+                              Icon(
+                                Icons.near_me_rounded,
+                                size: 13,
+                                color: distanceMeters < 2000
+                                    ? AppConstants.accentGreen
+                                    : AppConstants.textSecondary,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 LocationService.formatDistance(distanceMeters),
@@ -242,7 +252,10 @@ class _MapScreenState extends State<MapScreen> {
                 report.observation.isNotEmpty
                     ? report.observation
                     : "Aucune observation spécifiée.",
-                style: const TextStyle(fontSize: 13, color: AppConstants.textPrimary),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppConstants.textPrimary,
+                ),
               ),
               const SizedBox(height: 18),
 
@@ -275,29 +288,27 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildPhotoWidget(String photoPath) {
     if (photoPath.isEmpty) {
       return const Center(
-        child: Icon(Icons.water_drop, color: AppConstants.accentGreen, size: 30),
+        child: Icon(
+          Icons.water_drop,
+          color: AppConstants.accentGreen,
+          size: 30,
+        ),
       );
     }
     if (photoPath.startsWith('http')) {
       return Image.network(
         photoPath,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image, color: Colors.grey),
-        ),
+        errorBuilder: (_, __, ___) =>
+            const Center(child: Icon(Icons.broken_image, color: Colors.grey)),
       );
     }
-    final file = File(photoPath);
-    if (file.existsSync()) {
-      return Image.file(
-        file,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image, color: Colors.grey),
-        ),
-      );
-    }
-    return const Center(child: Icon(Icons.image_not_supported, color: Colors.grey));
+    return LocalPhoto(
+      photoPath,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) =>
+          const Center(child: Icon(Icons.broken_image, color: Colors.grey)),
+    );
   }
 
   @override
@@ -411,7 +422,10 @@ class _MapScreenState extends State<MapScreen> {
                             decoration: BoxDecoration(
                               color: pinColor,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2.5),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 2.5,
+                              ),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withValues(alpha: 0.35),
@@ -446,9 +460,14 @@ class _MapScreenState extends State<MapScreen> {
             child: Card(
               color: Colors.white.withValues(alpha: 0.95),
               elevation: 4,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
@@ -457,7 +476,11 @@ class _MapScreenState extends State<MapScreen> {
                     _buildLegendItem(AppConstants.dangerRed, "Élevé"),
                     Text(
                       "${reports.length} point(s)",
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppConstants.primaryDarkBlue),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppConstants.primaryDarkBlue,
+                      ),
                     ),
                   ],
                 ),

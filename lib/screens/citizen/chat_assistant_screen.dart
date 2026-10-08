@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../database/db_helper.dart';
 import '../../models/report_model.dart';
 import '../../models/user_model.dart';
@@ -62,18 +63,26 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
   String _buildSystemPrompt() {
     final user = _user;
     final buffer = StringBuffer()
-      ..writeln("Tu es l'assistant officiel de CANIV'ALERT, une application malgache "
-          "développée à Toliara (Madagascar), qui permet aux citoyens de signaler "
-          "des caniveaux obstrués pour prévenir les inondations, notamment à Toliara.")
+      ..writeln(
+        "Tu es l'assistant officiel de CANIV'ALERT, une application malgache "
+        "développée à Toliara (Madagascar), qui permet aux citoyens de signaler "
+        "des caniveaux obstrués pour prévenir les inondations, notamment à Toliara.",
+      )
       ..writeln()
       ..writeln("Consignes :")
       ..writeln("- Réponds TOUJOURS en français, de façon directe et concise.")
-      ..writeln("- Écris en texte simple : n'utilise JAMAIS d'astérisques (*), "
-          "de tirets de liste, de **gras** ou de markdown.")
+      ..writeln(
+        "- Écris en texte simple : n'utilise JAMAIS d'astérisques (*), "
+        "de tirets de liste, de **gras** ou de markdown.",
+      )
       ..writeln("- Personnalise tes réponses avec le contexte fourni.")
-      ..writeln("- Donne des conseils de prévention des inondations quand c'est pertinent.")
-      ..writeln("- Ne réponds que sur des sujets liés à l'app, aux caniveaux "
-          "et à la prévention des inondations.");
+      ..writeln(
+        "- Donne des conseils de prévention des inondations quand c'est pertinent.",
+      )
+      ..writeln(
+        "- Ne réponds que sur des sujets liés à l'app, aux caniveaux "
+        "et à la prévention des inondations.",
+      );
 
     if (user != null) {
       buffer
@@ -87,7 +96,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
       buffer
         ..writeln()
         ..writeln(
-            "Ses signalements (${_userReports.length} au total, les plus récents d'abord) :");
+          "Ses signalements (${_userReports.length} au total, les plus récents d'abord) :",
+        );
       final recent = _userReports.take(5).toList();
       for (var i = 0; i < recent.length; i++) {
         final r = recent[i];
@@ -96,8 +106,9 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
             ? '(sans observation)'
             : r.observation.trim();
         buffer.writeln(
-            '  ${i + 1}. ${AppConstants.statusLabel(r.status)}, obstruction ${AppConstants.obstructionLabel(r.obstructionLevel).toLowerCase()}, '
-            '$date — $obs');
+          '  ${i + 1}. ${AppConstants.statusLabel(r.status)}, obstruction ${AppConstants.obstructionLabel(r.obstructionLevel).toLowerCase()}, '
+          '$date — $obs',
+        );
       }
     }
 
@@ -117,8 +128,10 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
     });
     _scrollToBottom();
 
-    final rawReply = await OpenRouterService.instance
-        .sendChat(_messages, systemPrompt: _buildSystemPrompt());
+    final rawReply = await OpenRouterService.instance.sendChat(
+      _messages,
+      systemPrompt: _buildSystemPrompt(),
+    );
 
     if (!mounted) return;
 
@@ -183,8 +196,11 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
             CircleAvatar(
               radius: 14,
               backgroundColor: AppConstants.accentGreen,
-              child: Icon(Icons.auto_awesome_rounded,
-                  color: Colors.white, size: 16),
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
             SizedBox(width: 10),
             Text(
@@ -245,8 +261,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
           Expanded(
             child: Text(
               isConfigured
-                  ? "Assistant contextuel — ${AppConstants.openRouterModel}"
-                  : "Clé API manquante : renseigne AppConstants.openRouterApiKey",
+                  ? "Assistant Caniv’Alert"
+                  : "Connectez-vous pour utiliser l’assistant",
               style: const TextStyle(color: Colors.white, fontSize: 11.5),
               overflow: TextOverflow.ellipsis,
             ),
@@ -285,7 +301,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
               label: "Conseils",
               color: const Color(0xFFF59E0B),
               onTap: () => _sendMessage(
-                  "Donne-moi des conseils pour prévenir les inondations à Toliara."),
+                "Donne-moi des conseils pour prévenir les inondations à Toliara.",
+              ),
             ),
           ),
         ],
@@ -345,14 +362,13 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
           const SizedBox(height: 12),
           Text(
             _contextLoaded && !isConfigured
-                ? "La clé API OpenRouter est manquante : renseigne-la dans "
-                    "lib/utils/constants.dart pour me poser des questions."
+                ? "Connectez-vous avec une connexion Internet pour utiliser l’assistant."
                 : userName.isNotEmpty
-                    ? "Bonjour $userName — je connais "
-                        "tes $reportCount signalement${reportCount > 1 ? 's' : ''} et je peux "
-                        "te conseiller sur la prévention des inondations. Pose-moi ta question !"
-                    : "Je suis l'assistant contextuel Caniv'Alert : pose-moi tes questions sur "
-                        "les signalements de caniveaux et la prévention des inondations.",
+                ? "Bonjour $userName — je connais "
+                      "tes $reportCount signalement${reportCount > 1 ? 's' : ''} et je peux "
+                      "te conseiller sur la prévention des inondations. Pose-moi ta question !"
+                : "Je suis l'assistant contextuel Caniv'Alert : pose-moi tes questions sur "
+                      "les signalements de caniveaux et la prévention des inondations.",
             style: const TextStyle(
               fontSize: 13,
               color: AppConstants.textPrimary,
@@ -436,10 +452,7 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: const Color(0xFFE2E8F0),
-                    width: 1,
-                  ),
+                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
                 ),
                 child: TextField(
                   controller: _controller,
@@ -454,8 +467,10 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
                       fontSize: 14,
                     ),
                     border: InputBorder.none,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
                   ),
                 ),
               ),
@@ -465,12 +480,14 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
               width: 48,
               height: 48,
               child: ElevatedButton(
-                onPressed:
-                    _isSending ? null : () => _sendMessage(_controller.text),
+                onPressed: _isSending
+                    ? null
+                    : () => _sendMessage(_controller.text),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppConstants.accentGreen,
-                  disabledBackgroundColor:
-                      AppConstants.accentGreen.withValues(alpha: 0.5),
+                  disabledBackgroundColor: AppConstants.accentGreen.withValues(
+                    alpha: 0.5,
+                  ),
                   shape: const CircleBorder(),
                   padding: EdgeInsets.zero,
                   elevation: 3,
@@ -481,12 +498,16 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
                         ),
                       )
-                    : const Icon(Icons.send_rounded,
-                        color: Colors.white, size: 22),
+                    : const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
               ),
             ),
           ],
@@ -522,10 +543,7 @@ class _QuickAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: color.withValues(alpha: 0.20),
-              width: 1,
-            ),
+            border: Border.all(color: color.withValues(alpha: 0.20), width: 1),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.03),

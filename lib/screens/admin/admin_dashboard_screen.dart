@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../services/location_service.dart';
@@ -32,7 +34,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await context.read<ReportProvider>().loadReports(isAdmin: true);
-      if (mounted) _lastReportCount = context.read<ReportProvider>().allReports.length;
+      if (mounted)
+        _lastReportCount = context.read<ReportProvider>().allReports.length;
       _subscribeToNewReports();
       _startPolling();
     });
@@ -63,12 +66,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
   }
 
-void _subscribeToNewReports() {
+  void _subscribeToNewReports() {
     debugPrint("🔔 [AdminDashboard] Démarrage de l'abonnement Realtime...");
     _newReportSub?.cancel();
-    _newReportSub = SupabaseService.instance.onNewReportInsert.listen((newReport) async {
+    _newReportSub = SupabaseService.instance.onNewReportInsert.listen((
+      newReport,
+    ) async {
       if (!mounted) return;
-      debugPrint("🚨 [AdminDashboard] Nouveau signalement reçu ! ID: ${newReport['id']}");
+      debugPrint(
+        "🚨 [AdminDashboard] Nouveau signalement reçu ! ID: ${newReport['id']}",
+      );
       // 1. Rafraîchir la liste des signalements
       final reportProvider = context.read<ReportProvider>();
       await reportProvider.loadReports(isAdmin: true);
@@ -98,9 +105,14 @@ void _subscribeToNewReports() {
               if (id != null) {
                 // Trouver le signalement et ouvrir l'écran de gestion
                 final reports = context.read<ReportProvider>().allReports;
-                final report = reports.firstWhere((r) => r.id == id, orElse: () => reports.first);
+                final report = reports.firstWhere(
+                  (r) => r.id == id,
+                  orElse: () => reports.first,
+                );
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ManageReportScreen(report: report)),
+                  MaterialPageRoute(
+                    builder: (_) => ManageReportScreen(report: report),
+                  ),
                 );
               }
             },
@@ -127,13 +139,17 @@ void _subscribeToNewReports() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result.message),
-        backgroundColor: result.success ? AppConstants.accentGreen : AppConstants.warningOrange,
+        backgroundColor: result.success
+            ? AppConstants.accentGreen
+            : AppConstants.warningOrange,
       ),
     );
   }
 
-  void _handleLogout() {
-    context.read<AuthProvider>().logout();
+  Future<void> _handleLogout() async {
+    await context.read<AuthProvider>().logout();
+    if (!mounted) return;
+    context.read<ReportProvider>().resetSession();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -159,7 +175,8 @@ void _subscribeToNewReports() {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              "Position indisponible : active le GPS et autorise la localisation."),
+            "Position indisponible : active le GPS et autorise la localisation.",
+          ),
         ),
       );
       return;
@@ -184,7 +201,8 @@ void _subscribeToNewReports() {
     final List reports = reportProvider.allReports;
     final List displayed;
     if (_myLat != null && _myLng != null) {
-      displayed = [...reports]..sort((a, b) {
+      displayed = [...reports]
+        ..sort((a, b) {
           final da = LocationService.distanceBetween(
             lat1: a.latitude,
             lng1: a.longitude,
@@ -213,9 +231,8 @@ void _subscribeToNewReports() {
             tooltip: "Voir la carte",
             icon: const Icon(Icons.map_rounded),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const MapScreen()),
-              );
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const MapScreen()));
             },
           ),
           // Synchronisation
@@ -253,7 +270,10 @@ void _subscribeToNewReports() {
               // 1. Bandeau Administrateur
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 18,
+                ),
                 decoration: const BoxDecoration(
                   color: AppConstants.primaryDarkBlue,
                   borderRadius: BorderRadius.only(
@@ -266,7 +286,11 @@ void _subscribeToNewReports() {
                     const CircleAvatar(
                       radius: 22,
                       backgroundColor: AppConstants.primaryBlue,
-                      child: Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 26),
+                      child: Icon(
+                        Icons.admin_panel_settings_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -274,7 +298,10 @@ void _subscribeToNewReports() {
                       children: [
                         const Text(
                           "Connecté en tant qu'administrateur",
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                          style: TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 12,
+                          ),
                         ),
                         Text(
                           admin?.name ?? "Service Technique",
@@ -395,12 +422,36 @@ void _subscribeToNewReports() {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    _buildFilterChip("all", "Tous (${stats['total'] ?? 0})", currentFilter),
-                    _buildFilterChip(AppConstants.statusPending, "En attente (${stats['pending'] ?? 0})", currentFilter),
-                    _buildFilterChip(AppConstants.statusVerified, "Vérifiés (${stats['verified'] ?? 0})", currentFilter),
-                    _buildFilterChip(AppConstants.statusProcessing, "En traitement (${stats['processing'] ?? 0})", currentFilter),
-                    _buildFilterChip(AppConstants.statusResolved, "Résolus (${stats['resolved'] ?? 0})", currentFilter),
-                    _buildFilterChip(AppConstants.statusRejected, "Rejetés (${stats['rejected'] ?? 0})", currentFilter),
+                    _buildFilterChip(
+                      "all",
+                      "Tous (${stats['total'] ?? 0})",
+                      currentFilter,
+                    ),
+                    _buildFilterChip(
+                      AppConstants.statusPending,
+                      "En attente (${stats['pending'] ?? 0})",
+                      currentFilter,
+                    ),
+                    _buildFilterChip(
+                      AppConstants.statusVerified,
+                      "Vérifiés (${stats['verified'] ?? 0})",
+                      currentFilter,
+                    ),
+                    _buildFilterChip(
+                      AppConstants.statusProcessing,
+                      "En traitement (${stats['processing'] ?? 0})",
+                      currentFilter,
+                    ),
+                    _buildFilterChip(
+                      AppConstants.statusResolved,
+                      "Résolus (${stats['resolved'] ?? 0})",
+                      currentFilter,
+                    ),
+                    _buildFilterChip(
+                      AppConstants.statusRejected,
+                      "Rejetés (${stats['rejected'] ?? 0})",
+                      currentFilter,
+                    ),
                     _buildNearMeChip(),
                   ],
                 ),
@@ -413,8 +464,11 @@ void _subscribeToNewReports() {
                   padding: EdgeInsets.symmetric(horizontal: 16.0),
                   child: Row(
                     children: [
-                      Icon(Icons.near_me_rounded,
-                          size: 15, color: AppConstants.accentGreen),
+                      Icon(
+                        Icons.near_me_rounded,
+                        size: 15,
+                        color: AppConstants.accentGreen,
+                      ),
                       SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -443,11 +497,18 @@ void _subscribeToNewReports() {
                   child: const Center(
                     child: Column(
                       children: [
-                        Icon(Icons.filter_list_off_rounded, size: 48, color: Color(0xFFCBD5E1)),
+                        Icon(
+                          Icons.filter_list_off_rounded,
+                          size: 48,
+                          color: Color(0xFFCBD5E1),
+                        ),
                         SizedBox(height: 10),
                         Text(
                           "Aucun signalement pour ce filtre.",
-                          style: TextStyle(color: AppConstants.textSecondary, fontSize: 13),
+                          style: TextStyle(
+                            color: AppConstants.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ),
@@ -460,7 +521,8 @@ void _subscribeToNewReports() {
                   itemCount: displayed.length,
                   itemBuilder: (context, index) {
                     final report = displayed[index];
-                    final int? distanceMeters = (_myLat != null && _myLng != null)
+                    final int? distanceMeters =
+                        (_myLat != null && _myLng != null)
                         ? LocationService.distanceBetween(
                             lat1: report.latitude,
                             lng1: report.longitude,
@@ -548,8 +610,8 @@ void _subscribeToNewReports() {
           _isLocatingPosition
               ? "Localisation..."
               : active
-                  ? "À côté de moi ✓"
-                  : "À côté de moi",
+              ? "À côté de moi ✓"
+              : "À côté de moi",
         ),
         avatar: _isLocatingPosition
             ? const SizedBox(
@@ -569,7 +631,9 @@ void _subscribeToNewReports() {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: active ? AppConstants.accentGreen : AppConstants.borderSubtle,
+            color: active
+                ? AppConstants.accentGreen
+                : AppConstants.borderSubtle,
           ),
         ),
         onSelected: (_) => _toggleNearMe(),
@@ -595,7 +659,9 @@ void _subscribeToNewReports() {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: isSelected ? AppConstants.primaryDarkBlue : AppConstants.borderSubtle,
+            color: isSelected
+                ? AppConstants.primaryDarkBlue
+                : AppConstants.borderSubtle,
           ),
         ),
         onSelected: (_) {
