@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../database/db_helper.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
@@ -17,6 +18,12 @@ class AuthProvider extends ChangeNotifier {
   bool get isCitizen => _currentUser?.isCitizen ?? true;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  void clearCachedIdentity() {
+    _currentUser = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   /// Connexion
   Future<bool> login(String email, String password) async {
@@ -121,10 +128,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Efface la session en cours et toutes les données locales (SQLite),
-  /// puis recrée le compte administrateur par défaut pour ne pas perdre l'accès.
+  /// Les comptes distants restent accessibles après une nouvelle connexion.
   Future<void> clearAllLocalData() async {
     await logout();
     await DBHelper.instance.deleteAllLocalData();
-    await DBHelper.instance.insertDefaultAdmin();
   }
 }

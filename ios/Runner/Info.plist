@@ -66,5 +66,22 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Photographier un caniveau pour joindre une preuve au signalement.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisir une photo à joindre au signalement.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Localiser le caniveau signalé sur la carte.</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>canivalert</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

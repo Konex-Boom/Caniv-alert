@@ -1,5 +1,6 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+
 import '../models/user_model.dart';
 import '../models/report_model.dart';
 import '../models/intervention_model.dart';
@@ -7,7 +8,7 @@ import '../models/intervention_model.dart';
 /// Gestionnaire de la base de données locale SQLite pour le fonctionnement hors ligne
 class DBHelper {
   static const String _dbName = 'caniv_alert.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   // Tables
   static const String tableUsers = 'users';
@@ -19,6 +20,22 @@ class DBHelper {
   static final DBHelper instance = DBHelper._internal();
 
   Database? _database;
+
+  /// Creates an isolated database with the production schema and migrations.
+  static Future<DBHelper> createForTesting(String path) async {
+    final helper = DBHelper._internal();
+    helper._database = await openDatabase(
+      path,
+      version: _dbVersion,
+      onCreate: helper._onCreate,
+      onUpgrade: helper._onUpgrade,
+    );
+    return helper;
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) await db.update(tableUsers, {'password': null});
+  }
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -34,6 +51,7 @@ class DBHelper {
       path,
       version: _dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -93,18 +111,71 @@ class DBHelper {
     await db.delete(tableUsers);
   }
 
-  /// Insère le compte administrateur par défaut (récupération d'accès après effacement).
-  Future<void> insertDefaultAdmin() async {
-    final now = DateTime.now();
-    await insertUser(
-      UserModel(
-        id: 'admin_default',
-        name: 'Administrateur canivalert',
-        email: 'konexdrack601@gmail.com',
-        password: 'admin123',
-        role: 'admin',
-        createdAt: now,
-      ),
+  /// Migrate legacy local IDs only after successful remote authentication.
+  Future<void> cacheAuthenticatedUser(UserModel user) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final previous = await txn.query(
+        tableUsers,
+        where: 'LOWER(email) = ?',
+        whereArgs: [user.email.toLowerCase()],
+      );
+      for (final row in previous) {
+        final oldId = row['id'] as String;
+        if (oldId != user.id) {
+          await txn.update(
+            tableReports,
+            {'user_id': user.id, 'is_synced': 0},
+            where: 'user_id = ?',
+            whereArgs: [oldId],
+          );
+          await txn.update(
+            tableInterventions,
+            {'admin_id': user.id, 'is_synced': 0},
+            where: 'admin_id = ?',
+            whereArgs: [oldId],
+          );
+          await txn.delete(tableUsers, where: 'id = ?', whereArgs: [oldId]);
+        }
+      }
+      await txn.insert(tableUsers, {
+        ...user.toMap(),
+        'password': null,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  /// Pulls must never overwrite pending local edits.
+  Future<void> mergeRemoteReport(ReportModel remote) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        tableReports,
+        where: 'id = ?',
+        whereArgs: [remote.id],
+      );
+      if (rows.isNotEmpty && rows.first['is_synced'] == 0) return;
+      await txn.insert(
+        tableReports,
+        remote.copyWith(isSynced: true).toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
+  /// Acknowledge only the exact version sent; concurrent edits remain queued.
+  Future<void> acknowledgeReport(ReportModel sent, {String? photoUrl}) async {
+    final db = await database;
+    await db.update(
+      tableReports,
+      {'is_synced': 1, if (photoUrl != null) 'photo': photoUrl},
+      where: 'id = ? AND updated_at = ? AND status = ? AND user_id = ?',
+      whereArgs: [
+        sent.id,
+        sent.updatedAt.toIso8601String(),
+        sent.status,
+        sent.userId,
+      ],
     );
   }
 
@@ -114,11 +185,10 @@ class DBHelper {
 
   Future<int> insertUser(UserModel user) async {
     final db = await database;
-    return await db.insert(
-      tableUsers,
-      user.toMap(includePassword: true),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return await db.insert(tableUsers, {
+      ...user.toMap(),
+      'password': null,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<UserModel?> getUserByEmail(String email) async {
@@ -253,7 +323,9 @@ class DBHelper {
     );
   }
 
-  Future<List<InterventionModel>> getInterventionsByReportId(String reportId) async {
+  Future<List<InterventionModel>> getInterventionsByReportId(
+    String reportId,
+  ) async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(
       tableInterventions,

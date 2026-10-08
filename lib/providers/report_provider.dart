@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../models/report_model.dart';
 import '../models/intervention_model.dart';
 import '../repositories/report_repository.dart';
@@ -8,7 +11,8 @@ import '../services/sync_service.dart';
 /// Fournisseur d'état pour la gestion des signalements, interventions et synchronisation
 class ReportProvider extends ChangeNotifier {
   final ReportRepository _reportRepository = ReportRepository();
-  final InterventionRepository _interventionRepository = InterventionRepository();
+  final InterventionRepository _interventionRepository =
+      InterventionRepository();
   final SyncService _syncService = SyncService.instance;
 
   List<ReportModel> _allReports = [];
@@ -21,6 +25,9 @@ class ReportProvider extends ChangeNotifier {
     'resolved': 0,
     'rejected': 0,
   };
+
+  String? _activeUserId;
+  bool _activeIsAdmin = false;
 
   String _statusFilter = 'all';
   bool _isLoading = false;
@@ -41,17 +48,47 @@ class ReportProvider extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   String? get syncMessage => _syncMessage;
 
-  int get unsyncedCount =>
-      _allReports.where((r) => !r.isSynced).length +
-      _userReports.where((r) => !r.isSynced).length;
+  int get unsyncedCount => {
+    ..._allReports,
+    ..._userReports,
+  }.where((r) => !r.isSynced).map((r) => r.id).toSet().length;
+
+  void resetSession() {
+    _allReports = [];
+    _userReports = [];
+    _activeUserId = null;
+    _activeIsAdmin = false;
+    _statusFilter = 'all';
+    _syncMessage = null;
+    _stats = {
+      'total': 0,
+      'pending': 0,
+      'verified': 0,
+      'processing': 0,
+      'resolved': 0,
+      'rejected': 0,
+    };
+    notifyListeners();
+  }
 
   /// Initialise la synchronisation automatique en arrière-plan
   void initAutoSync() {
-    _syncService.startAutoSyncListener(
-      onSyncCompleted: () {
-        refreshData();
-      },
-    );
+    _syncService.lastResultNotifier.removeListener(_onSyncResult);
+    _syncService.lastResultNotifier.addListener(_onSyncResult);
+    _syncService.startAutoSyncListener();
+  }
+
+  void _onSyncResult() {
+    if (_activeUserId != null || _activeIsAdmin) {
+      unawaited(refreshData(userId: _activeUserId, isAdmin: _activeIsAdmin));
+    }
+  }
+
+  @override
+  void dispose() {
+    _syncService.lastResultNotifier.removeListener(_onSyncResult);
+    _syncService.dispose();
+    super.dispose();
   }
 
   /// Met à jour le filtre de statut sur le tableau de bord admin
@@ -62,6 +99,9 @@ class ReportProvider extends ChangeNotifier {
 
   /// Charge les signalements de l'utilisateur ou de l'admin
   Future<void> loadReports({String? userId, bool isAdmin = false}) async {
+    if (_activeUserId != userId || _activeIsAdmin != isAdmin) resetSession();
+    _activeUserId = userId;
+    _activeIsAdmin = isAdmin;
     _isLoading = true;
     notifyListeners();
 
@@ -73,7 +113,7 @@ class ReportProvider extends ChangeNotifier {
         if (!isAdmin) {
           // Citoyen en ligne : pull distant pour récupérer les statuts
           // mis à jour par l'admin (résolu, rejeté, vérifié...)
-          await _reportRepository.getAllReports();
+          _allReports = await _reportRepository.getAllReports();
         }
         _userReports = await _reportRepository.getUserReports(userId);
       }
@@ -199,8 +239,7 @@ class ReportProvider extends ChangeNotifier {
     _isSyncing = false;
 
     // Recharger les données locales fraîches après synchronisation
-    _allReports = await _reportRepository.getAllReports();
-    await loadStats();
+    await refreshData(userId: _activeUserId, isAdmin: _activeIsAdmin);
 
     notifyListeners();
     return result;

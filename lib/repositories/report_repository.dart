@@ -1,5 +1,9 @@
+import 'package:uuid/uuid.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../database/db_helper.dart';
 import '../models/report_model.dart';
 import '../services/supabase_service.dart';
@@ -21,7 +25,7 @@ class ReportRepository {
     required String observation,
   }) async {
     final now = DateTime.now();
-    final newId = 'rep_${now.millisecondsSinceEpoch}';
+    final newId = const Uuid().v4();
 
     final report = ReportModel(
       id: newId,
@@ -45,25 +49,13 @@ class ReportRepository {
     try {
       final isOnline = await _syncService.isOnline();
       if (isOnline && _supabaseService.isConfigured) {
-        unawaited(_pushInBackground(report));
+        unawaited(_syncService.synchronize());
       }
     } catch (_) {
       // Reste isSynced = false pour la synchronisation automatique ultérieure
     }
 
     return report;
-  }
-
-  /// Push d'un signalement vers Supabase en tâche de fond (non bloquant).
-  Future<void> _pushInBackground(ReportModel report) async {
-    try {
-      final pushed = await _supabaseService.pushReport(report);
-      if (pushed) {
-        await _dbHelper.markReportAsSynced(report.id);
-      }
-    } catch (e) {
-      debugPrint("⚠️ [ReportRepository] Push en arrière-plan échoué : $e");
-    }
   }
 
   /// Récupère tous les signalements pour l'administrateur.
@@ -75,7 +67,7 @@ class ReportRepository {
       try {
         final remote = await _supabaseService.fetchAllReports();
         for (final report in remote) {
-          await _dbHelper.insertReport(report.copyWith(isSynced: true));
+          await _dbHelper.mergeRemoteReport(report);
         }
       } catch (e) {
         debugPrint("⚠️ [ReportRepository] Pull distant indisponible : $e");
@@ -102,22 +94,10 @@ class ReportRepository {
     try {
       final isOnline = await _syncService.isOnline();
       if (isOnline && _supabaseService.isConfigured) {
-        unawaited(_pushStatusInBackground(reportId, status));
+        unawaited(_syncService.synchronize());
       }
     } catch (_) {
       // La synchronisation automatique reprendra ce signalement plus tard
-    }
-  }
-
-  /// Push du changement de statut vers Supabase en tâche de fond.
-  Future<void> _pushStatusInBackground(String reportId, String status) async {
-    try {
-      final pushed = await _supabaseService.updateReportStatus(reportId, status);
-      if (pushed) {
-        await _dbHelper.markReportAsSynced(reportId);
-      }
-    } catch (e) {
-      debugPrint("⚠️ [ReportRepository] Push statut en arrière-plan échoué : $e");
     }
   }
 

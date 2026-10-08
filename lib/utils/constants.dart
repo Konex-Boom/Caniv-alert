@@ -4,21 +4,13 @@ import 'package:flutter/material.dart';
 class AppConstants {
   // Informations de base
   static const String appName = "Caniv'Alert";
-  static const String appTagline = "Ensemble pour un environnement sain et sans inondation";
+  static const String appTagline =
+      "Ensemble pour un environnement sain et sans inondation";
 
   // Configuration Supabase
   static const String supabaseUrl = 'https://wnjssxcmfglqemjdujzh.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduanNzeGNtZmdscWVtamR1anpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NDg0NTYsImV4cCI6MjEwNDUyNDQ1Nn0.VEKv3SzPLxgPTMrzhXacn6OaqLKf2qwXe8gv0tT6qzU';
-
-// Configuration IA (OpenRouter - modèles gratuits)
-  // Clé injectée au build pour rester hors du dépôt :
-  //   flutter run --dart-define=OPENROUTER_API_KEY=sk-or-v1-xxxx
-  // Modèle fixe (si le slug change/expire, remplace-le) -> 'meta-llama/llama-3.3-70b-instruct:free'
-  // 'openrouter/free' : routeur auto qui choisit automatiquement un modèle gratuit disponible
-  static const String openRouterApiKey =
-      String.fromEnvironment('OPENROUTER_API_KEY', defaultValue: '');
-  static const String openRouterModel = 'openrouter/free';
 
   // Palette de couleurs imposee : Bleu fonce, Vert, Blanc
   static const Color primaryDarkBlue = Color(0xFF0B2545);

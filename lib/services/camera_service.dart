@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -17,7 +19,9 @@ class CameraService {
         maxHeight: 1280,
         imageQuality: 85,
       );
-      return photo?.path;
+      return photo == null
+          ? null
+          : 'data:image/jpeg;base64,${base64Encode(await photo.readAsBytes())}';
     } catch (e) {
       debugPrint("Erreur lors de la prise de photo: $e");
       return null;
@@ -33,7 +37,9 @@ class CameraService {
         maxHeight: 1280,
         imageQuality: 85,
       );
-      return image?.path;
+      return image == null
+          ? null
+          : 'data:image/jpeg;base64,${base64Encode(await image.readAsBytes())}';
     } catch (e) {
       debugPrint("Erreur lors du choix d'image: $e");
       return null;

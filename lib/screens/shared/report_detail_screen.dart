@@ -1,9 +1,11 @@
-import 'dart:io';
+import '../../widgets/local_photo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/report_model.dart';
 import '../../models/intervention_model.dart';
 import '../../providers/auth_provider.dart';
@@ -41,9 +43,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       _isLoadingInterventions = true;
     });
 
-    final list = await context
-        .read<ReportProvider>()
-        .getInterventions(_currentReport.id);
+    final list = await context.read<ReportProvider>().getInterventions(
+      _currentReport.id,
+    );
 
     if (!mounted) return;
 
@@ -62,11 +64,16 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.image_not_supported_outlined,
-                  size: 48, color: AppConstants.textSecondary),
+              Icon(
+                Icons.image_not_supported_outlined,
+                size: 48,
+                color: AppConstants.textSecondary,
+              ),
               SizedBox(height: 8),
-              Text("Pas de photo disponible",
-                  style: TextStyle(color: AppConstants.textSecondary)),
+              Text(
+                "Pas de photo disponible",
+                style: TextStyle(color: AppConstants.textSecondary),
+              ),
             ],
           ),
         ),
@@ -87,25 +94,16 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       );
     }
 
-    final file = File(photoPath);
-    if (file.existsSync()) {
-      return Image.file(
-        file,
-        height: 240,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          height: 200,
-          color: const Color(0xFFE2E8F0),
-          child: const Center(child: Icon(Icons.broken_image, size: 40)),
-        ),
-      );
-    }
-
-    return Container(
-      height: 200,
-      color: const Color(0xFFE2E8F0),
-      child: const Center(child: Icon(Icons.broken_image, size: 40)),
+    return LocalPhoto(
+      photoPath,
+      height: 240,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => Container(
+        height: 200,
+        color: const Color(0xFFE2E8F0),
+        child: const Center(child: Icon(Icons.broken_image, size: 40)),
+      ),
     );
   }
 
@@ -132,11 +130,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 );
                 if (updated == true && context.mounted) {
                   // Recharger
-                  final refreshed =
-                      context.read<ReportProvider>().allReports.firstWhere(
-                            (r) => r.id == _currentReport.id,
-                            orElse: () => _currentReport,
-                          );
+                  final refreshed = context
+                      .read<ReportProvider>()
+                      .allReports
+                      .firstWhere(
+                        (r) => r.id == _currentReport.id,
+                        orElse: () => _currentReport,
+                      );
                   setState(() {
                     _currentReport = refreshed;
                   });
@@ -151,8 +151,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               padding: const EdgeInsets.all(16),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border:
-                    Border(top: BorderSide(color: AppConstants.borderSubtle)),
+                border: Border(
+                  top: BorderSide(color: AppConstants.borderSubtle),
+                ),
               ),
               child: ElevatedButton.icon(
                 onPressed: () async {
@@ -163,11 +164,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                     ),
                   );
                   if (updated == true && context.mounted) {
-                    final refreshed =
-                        context.read<ReportProvider>().allReports.firstWhere(
-                              (r) => r.id == _currentReport.id,
-                              orElse: () => _currentReport,
-                            );
+                    final refreshed = context
+                        .read<ReportProvider>()
+                        .allReports
+                        .firstWhere(
+                          (r) => r.id == _currentReport.id,
+                          orElse: () => _currentReport,
+                        );
                     setState(() {
                       _currentReport = refreshed;
                     });
@@ -239,45 +242,70 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.tag,
-                                  size: 16, color: AppConstants.textSecondary),
+                              const Icon(
+                                Icons.tag,
+                                size: 16,
+                                color: AppConstants.textSecondary,
+                              ),
                               const SizedBox(width: 8),
-                              const Text("Référence : ",
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12)),
-                              Text(_currentReport.id,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppConstants.textSecondary)),
+                              const Text(
+                                "Référence : ",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                _currentReport.id,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppConstants.textSecondary,
+                                ),
+                              ),
                             ],
                           ),
                           const Divider(height: 16),
                           Row(
                             children: [
-                              const Icon(Icons.access_time_rounded,
-                                  size: 16, color: AppConstants.textSecondary),
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 16,
+                                color: AppConstants.textSecondary,
+                              ),
                               const SizedBox(width: 8),
-                              const Text("Signalé le : ",
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12)),
-                              Text(dateFormat.format(_currentReport.createdAt),
-                                  style: const TextStyle(fontSize: 12)),
+                              const Text(
+                                "Signalé le : ",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                dateFormat.format(_currentReport.createdAt),
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 6),
                           Row(
                             children: [
-                              const Icon(Icons.update_rounded,
-                                  size: 16, color: AppConstants.textSecondary),
+                              const Icon(
+                                Icons.update_rounded,
+                                size: 16,
+                                color: AppConstants.textSecondary,
+                              ),
                               const SizedBox(width: 8),
-                              const Text("Dernière maj : ",
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12)),
-                              Text(dateFormat.format(_currentReport.updatedAt),
-                                  style: const TextStyle(fontSize: 12)),
+                              const Text(
+                                "Dernière maj : ",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                dateFormat.format(_currentReport.updatedAt),
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             ],
                           ),
                         ],
@@ -302,8 +330,10 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       height: 180,
                       child: FlutterMap(
                         options: MapOptions(
-                          initialCenter: LatLng(_currentReport.latitude,
-                              _currentReport.longitude),
+                          initialCenter: LatLng(
+                            _currentReport.latitude,
+                            _currentReport.longitude,
+                          ),
                           initialZoom: 15.0,
                           interactionOptions: const InteractionOptions(
                             flags: InteractiveFlag
@@ -312,8 +342,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate:
-                                'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                            urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
                             subdomains: const ['a', 'b', 'c', 'd'],
                             retinaMode: RetinaMode.isHighDensity(context),
                             userAgentPackageName: 'com.example.caniv_alert',
@@ -321,8 +350,10 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                           MarkerLayer(
                             markers: [
                               Marker(
-                                point: LatLng(_currentReport.latitude,
-                                    _currentReport.longitude),
+                                point: LatLng(
+                                  _currentReport.latitude,
+                                  _currentReport.longitude,
+                                ),
                                 width: 40,
                                 height: 40,
                                 child: const Icon(
@@ -341,7 +372,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                   Text(
                     "GPS : ${_currentReport.latitude.toStringAsFixed(5)}, ${_currentReport.longitude.toStringAsFixed(5)}",
                     style: const TextStyle(
-                        fontSize: 12, color: AppConstants.textSecondary),
+                      fontSize: 12,
+                      color: AppConstants.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -360,7 +393,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       Text(
                         "${_interventions.length} intervention(s)",
                         style: const TextStyle(
-                            fontSize: 12, color: AppConstants.textSecondary),
+                          fontSize: 12,
+                          color: AppConstants.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -368,9 +403,11 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 
                   if (_isLoadingInterventions)
                     const Center(
-                        child: Padding(
-                            padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator()))
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
                   else if (_interventions.isEmpty)
                     Container(
                       width: double.infinity,
@@ -382,15 +419,19 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       ),
                       child: const Column(
                         children: [
-                          Icon(Icons.engineering_outlined,
-                              size: 36, color: Color(0xFFCBD5E1)),
+                          Icon(
+                            Icons.engineering_outlined,
+                            size: 36,
+                            color: Color(0xFFCBD5E1),
+                          ),
                           SizedBox(height: 6),
                           Text(
                             "Aucune intervention enregistrée pour le moment.",
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 12,
-                                color: AppConstants.textSecondary),
+                              fontSize: 12,
+                              color: AppConstants.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -415,23 +456,27 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                                   children: [
                                     const Row(
                                       children: [
-                                        Icon(Icons.build_rounded,
-                                            size: 16,
-                                            color: AppConstants.primaryBlue),
+                                        Icon(
+                                          Icons.build_rounded,
+                                          size: 16,
+                                          color: AppConstants.primaryBlue,
+                                        ),
                                         SizedBox(width: 6),
                                         Text(
                                           "Intervention municipale",
                                           style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13),
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                          ),
                                         ),
                                       ],
                                     ),
                                     Text(
                                       dateFormat.format(item.interventionDate),
                                       style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppConstants.textSecondary),
+                                        fontSize: 11,
+                                        color: AppConstants.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -439,7 +484,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                                 Text(
                                   item.comment,
                                   style: const TextStyle(
-                                      fontSize: 13, height: 1.3),
+                                    fontSize: 13,
+                                    height: 1.3,
+                                  ),
                                 ),
                               ],
                             ),

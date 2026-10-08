@@ -1,9 +1,12 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../database/db_helper.dart';
 import '../models/report_model.dart';
 import '../models/intervention_model.dart';
@@ -11,11 +14,11 @@ import '../models/user_model.dart';
 import '../utils/constants.dart';
 
 /// ============================================================================
-  /// SERVICE SUPABASE — CANIV'ALERT
-  /// ============================================================================
-  /// Gère la communication réseau avec le Backend Supabase (PostgreSQL & Storage).
-  /// Fournit l'accès direct au SupabaseClient, l'authentification, les requêtes CRUD,
-  /// l'upload des photos et les flux temps réel (Realtime Streams).
+/// SERVICE SUPABASE — CANIV'ALERT
+/// ============================================================================
+/// Gère la communication réseau avec le Backend Supabase (PostgreSQL & Storage).
+/// Fournit l'accès direct au SupabaseClient, l'authentification, les requêtes CRUD,
+/// l'upload des photos et les flux temps réel (Realtime Streams).
 class SupabaseService {
   // Singleton pattern
   SupabaseService._internal();
@@ -26,12 +29,15 @@ class SupabaseService {
 
   SupabaseClient? _client;
   bool _isInitialized = false;
+  bool passwordRecoveryPending = false;
 
   /// Flux d'alertes temps réel pour les nouveaux signalements
   Stream<Map<String, dynamic>> get onNewReportInsert {
     final client = _client;
     if (client == null) {
-      debugPrint("⚠️ [SupabaseService] Client non initialisé pour le Realtime.");
+      debugPrint(
+        "⚠️ [SupabaseService] Client non initialisé pour le Realtime.",
+      );
       return const Stream.empty();
     }
 
@@ -40,27 +46,38 @@ class SupabaseService {
       return _realtimeController!.stream;
     }
 
-    _realtimeController = StreamController<Map<String, dynamic>>.broadcast();
-    
-    debugPrint("🔌 [SupabaseService] Connexion au canal Realtime 'reports_inserts'...");
-    
-    final channel = client.channel('reports_inserts_realtime');
-    channel.onPostgresChanges(
-      event: PostgresChangeEvent.insert,
-      schema: 'public',
-      table: 'reports',
-      callback: (payload) {
-        debugPrint("🚨 [SupabaseService] Nouveau signalement détecté via Realtime !");
-        _realtimeController!.add(payload.newRecord);
-      },
-    ).subscribe((status, [error]) {
-      debugPrint("📡 [SupabaseService] État du canal Realtime : $status");
-      if (error != null) debugPrint("❌ [SupabaseService] Erreur canal : $error");
-    });
+    final controller = StreamController<Map<String, dynamic>>.broadcast();
+    _realtimeController = controller;
 
-    _realtimeController!.onCancel = () {
+    debugPrint(
+      "🔌 [SupabaseService] Connexion au canal Realtime 'reports_inserts'...",
+    );
+
+    final channel = client.channel('reports_inserts_realtime');
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'reports',
+          callback: (payload) {
+            debugPrint(
+              "🚨 [SupabaseService] Nouveau signalement détecté via Realtime !",
+            );
+            if (!controller.isClosed) controller.add(payload.newRecord);
+          },
+        )
+        .subscribe((status, [error]) {
+          debugPrint("📡 [SupabaseService] État du canal Realtime : $status");
+          if (error != null)
+            debugPrint("❌ [SupabaseService] Erreur canal : $error");
+        });
+
+    controller.onCancel = () {
       debugPrint("🔌 [SupabaseService] Déconnexion du canal Realtime.");
       channel.unsubscribe();
+      controller.close();
+      if (identical(_realtimeController, controller))
+        _realtimeController = null;
     };
 
     return _realtimeController!.stream;
@@ -82,7 +99,9 @@ class SupabaseService {
       _client ??= Supabase.instance.client;
       return _client;
     } catch (e) {
-      debugPrint("ℹ️ [SupabaseService] Supabase n'est pas encore initialisé : $e");
+      debugPrint(
+        "ℹ️ [SupabaseService] Supabase n'est pas encore initialisé : $e",
+      );
       return null;
     }
   }
@@ -92,8 +111,12 @@ class SupabaseService {
     if (_isInitialized) return;
 
     if (!isConfigured) {
-      debugPrint("ℹ️ [SupabaseService] Informations Supabase non configurées dans constants.dart.");
-      debugPrint("👉 L'application fonctionne en mode 100% SQLite local (Offline-First).");
+      debugPrint(
+        "ℹ️ [SupabaseService] Informations Supabase non configurées dans constants.dart.",
+      );
+      debugPrint(
+        "👉 L'application fonctionne en mode 100% SQLite local (Offline-First).",
+      );
       return;
     }
 
@@ -117,10 +140,18 @@ class SupabaseService {
         timeoutSeconds: 15,
       );
       _client = Supabase.instance.client;
+      _client!.auth.onAuthStateChange.listen((event) {
+        if (event.event == AuthChangeEvent.passwordRecovery)
+          passwordRecoveryPending = true;
+      });
       _isInitialized = true;
-      debugPrint("✅ [SupabaseService] Connexion au client Supabase initialisée avec succès ($sanitizedUrl) !");
+      debugPrint(
+        "✅ [SupabaseService] Connexion au client Supabase initialisée avec succès ($sanitizedUrl) !",
+      );
     } catch (e) {
-      debugPrint("⚠️ [SupabaseService] Erreur lors de l'initialisation de Supabase : $e");
+      debugPrint(
+        "⚠️ [SupabaseService] Erreur lors de l'initialisation de Supabase : $e",
+      );
     }
   }
 
@@ -129,7 +160,9 @@ class SupabaseService {
   Future<T> _withTimeout<T>(Future<T> operation, {int timeoutSeconds = 12}) {
     return operation.timeout(
       Duration(seconds: timeoutSeconds),
-      onTimeout: () => throw TimeoutException('Supabase : délai d\'attente dépassé ($timeoutSeconds s)'),
+      onTimeout: () => throw TimeoutException(
+        'Supabase : délai d\'attente dépassé ($timeoutSeconds s)',
+      ),
     );
   }
 
@@ -143,7 +176,9 @@ class SupabaseService {
       await _withTimeout(sb.from('reports').select('id').limit(1));
       return true;
     } catch (e) {
-      debugPrint("⚠️ [SupabaseService] Échec du test de connexion Supabase : $e");
+      debugPrint(
+        "⚠️ [SupabaseService] Échec du test de connexion Supabase : $e",
+      );
       return false;
     }
   }
@@ -164,11 +199,7 @@ class SupabaseService {
 
     try {
       final AuthResponse res = await _withTimeout(
-        sb.auth.signUp(
-          email: email,
-          password: password,
-          data: {'name': name, 'role': role},
-        ),
+        sb.auth.signUp(email: email, password: password, data: {'name': name}),
       );
 
       final user = res.user;
@@ -177,12 +208,14 @@ class SupabaseService {
           id: user.id,
           name: name,
           email: email,
-          role: role,
+          role: 'citizen',
           createdAt: DateTime.now(),
         );
 
         // Sauvegarde dans la table public.users
-        await _withTimeout(sb.from('users').upsert(userModel.toJson()));
+        if (res.session != null) {
+          return await fetchCurrentProfile();
+        }
         return userModel;
       }
     } catch (e) {
@@ -202,19 +235,12 @@ class SupabaseService {
 
     try {
       final AuthResponse res = await _withTimeout(
-        sb.auth.signInWithPassword(
-          email: email,
-          password: password,
-        ),
+        sb.auth.signInWithPassword(email: email, password: password),
       );
 
       final user = res.user;
       if (user != null) {
-        final data = await _withTimeout(
-            sb.from('users').select().eq('id', user.id).maybeSingle());
-        if (data != null) {
-          return UserModel.fromJson(data);
-        }
+        return await fetchCurrentProfile();
       }
     } catch (e) {
       debugPrint("❌ [SupabaseService] Erreur SignIn : $e");
@@ -223,12 +249,49 @@ class SupabaseService {
     return null;
   }
 
+  Future<UserModel?> fetchCurrentProfile() async {
+    final sb = client;
+    final user = sb?.auth.currentUser;
+    if (sb == null || user == null) return null;
+    final data = await _withTimeout(
+      sb.from('users').select().eq('id', user.id).maybeSingle(),
+    );
+    final role = user.appMetadata['role'] == 'admin' ? 'admin' : 'citizen';
+    if (data != null) {
+      return UserModel.fromJson(data)
+          .copyWith(id: user.id, email: user.email ?? '', role: role);
+    }
+    final profile = UserModel(
+      id: user.id,
+      name:
+          user.userMetadata?['name']?.toString() ??
+          user.userMetadata?['full_name']?.toString() ??
+          '',
+      email: user.email ?? '',
+      role: role,
+      createdAt: DateTime.now(),
+    );
+    await _withTimeout(sb.from('users').insert(profile.toJson()));
+    return profile;
+  }
+
+  Future<void> resetPassword(String email) async {
+    final sb = client;
+    if (sb == null) throw Exception('Connexion Internet requise.');
+    await _withTimeout(
+      sb.auth.resetPasswordForEmail(
+        email,
+        redirectTo: kIsWeb ? Uri.base.origin : 'canivalert://reset-callback/',
+      ),
+    );
+  }
+
   /// Déconnexion de Supabase Auth
   Future<void> signOut() async {
     final sb = client;
     if (sb == null) return;
     try {
-      await _withTimeout(sb.auth.signOut());
+      await _withTimeout(sb.auth.signOut(scope: SignOutScope.local));
     } catch (e) {
       debugPrint("⚠️ [SupabaseService] Erreur SignOut : $e");
     }
@@ -259,25 +322,7 @@ class SupabaseService {
 
       final user = res.user;
       if (user != null) {
-        final name = user.userMetadata?['full_name'] as String? ?? googleUser.displayName ?? '';
-        final email = user.email ?? googleUser.email;
-
-        final userModel = UserModel(
-          id: user.id,
-          name: name,
-          email: email,
-          role: 'citizen',
-          createdAt: DateTime.now(),
-        );
-
-        // Upsert distant dans la table users (non bloquant : la session locale SQLite suffit)
-        try {
-          await sb.from('users').upsert(userModel.toJson());
-        } catch (e) {
-          debugPrint(
-              "⚠️ [SupabaseService] Upsert distant 'users' ignoré (RLS/facturation) : $e");
-        }
-        return userModel;
+        return await fetchCurrentProfile();
       }
     } catch (e) {
       debugPrint("❌ [SupabaseService] Erreur signInWithGoogle : $e");
@@ -293,24 +338,41 @@ class SupabaseService {
   /// Envoie ou met à jour un signalement vers la table distante 'reports'
   Future<bool> pushReport(ReportModel report) async {
     final sb = client;
-    if (sb == null) return false;
-
+    final currentUser = sb?.auth.currentUser;
+    if (sb == null || currentUser == null) return false;
     try {
-      String photoUrl = report.photo;
-
-      // Upload de la photo vers le bucket si fichier local présent
-      if (report.photo.isNotEmpty && !report.photo.startsWith('http')) {
-        final uploadedUrl = await uploadPhoto(report.photo, report.id);
-        if (uploadedUrl != null) {
-          photoUrl = uploadedUrl;
+      final existing = await _withTimeout(
+        sb.from('reports').select('id').eq('id', report.id).maybeSingle(),
+      );
+      if (existing != null) {
+        // Existing reports are immutable for citizens. Admins change only status.
+        if (currentUser.appMetadata['role'] == 'admin') {
+          final changed = await updateReportStatus(report.id, report.status);
+          if (!changed) return false;
+        } else if (currentUser.id != report.userId) {
+          return false;
         }
+        await DBHelper.instance.acknowledgeReport(report);
+        return true;
       }
-
-      final payload = report.copyWith(photo: photoUrl).toJson();
-      await _withTimeout(sb.from('reports').upsert(payload));
+      if (currentUser.id != report.userId) return false;
+      String photoUrl = report.photo;
+      if (photoUrl.isNotEmpty && !photoUrl.startsWith('http')) {
+        final uploadedUrl = await uploadPhoto(photoUrl, report.id);
+        if (uploadedUrl == null) return false;
+        photoUrl = uploadedUrl;
+      }
+      await _withTimeout(
+        sb
+            .from('reports')
+            .insert(
+              report.copyWith(photo: photoUrl, status: 'pending').toJson(),
+            ),
+      );
+      await DBHelper.instance.acknowledgeReport(report, photoUrl: photoUrl);
       return true;
     } catch (e) {
-      debugPrint("❌ [SupabaseService] Erreur pushReport : $e");
+      debugPrint('Report upload failed: $e');
       return false;
     }
   }
@@ -318,7 +380,7 @@ class SupabaseService {
   /// Récupère la liste intégrale des signalements depuis Supabase
   Future<List<ReportModel>> fetchAllReports() async {
     final sb = client;
-    if (sb == null) return [];
+    if (sb == null) throw StateError('Supabase indisponible.');
 
     try {
       final List<dynamic> response = await _withTimeout(
@@ -330,7 +392,7 @@ class SupabaseService {
           .toList();
     } catch (e) {
       debugPrint("❌ [SupabaseService] Erreur fetchAllReports : $e");
-      return [];
+      rethrow;
     }
   }
 
@@ -341,10 +403,15 @@ class SupabaseService {
 
     try {
       await _withTimeout(
-        sb.from('reports').update({
-          'status': status,
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', reportId),
+        sb
+            .from('reports')
+            .update({
+              'status': status,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', reportId)
+            .select('id')
+            .single(),
       );
       return true;
     } catch (e) {
@@ -359,9 +426,14 @@ class SupabaseService {
     if (sb == null) return null;
 
     try {
-      return sb.from('reports').stream(primaryKey: ['id']).order('created_at', ascending: false);
+      return sb
+          .from('reports')
+          .stream(primaryKey: ['id'])
+          .order('created_at', ascending: false);
     } catch (e) {
-      debugPrint("⚠️ [SupabaseService] Impossible d'ouvrir le flux Realtime : $e");
+      debugPrint(
+        "⚠️ [SupabaseService] Impossible d'ouvrir le flux Realtime : $e",
+      );
       return null;
     }
   }
@@ -380,17 +452,29 @@ class SupabaseService {
       // Les signalements locaux jamais poussés (ex: données de démo) doivent
       // d'abord être créés sur le cloud pour que l'intervention soit acceptée.
       final parentExists = await _withTimeout(
-        sb.from('reports').select('id').eq('id', intervention.reportId).maybeSingle(),
+        sb
+            .from('reports')
+            .select('id')
+            .eq('id', intervention.reportId)
+            .maybeSingle(),
       );
       if (parentExists == null) {
-        final localReport = await DBHelper.instance.getReportById(intervention.reportId);
+        final localReport = await DBHelper.instance.getReportById(
+          intervention.reportId,
+        );
         if (localReport != null) {
-          debugPrint("📤 [SupabaseService] Signalement parent ${intervention.reportId} absent à distance -> poussé d'abord.");
+          debugPrint(
+            "📤 [SupabaseService] Signalement parent ${intervention.reportId} absent à distance -> poussé d'abord.",
+          );
           await pushReport(localReport);
         }
       }
 
-      await _withTimeout(sb.from('interventions').upsert(intervention.toJson()));
+      await _withTimeout(
+        sb
+            .from('interventions')
+            .upsert(intervention.toJson(), ignoreDuplicates: true),
+      );
       return true;
     } catch (e) {
       debugPrint("❌ [SupabaseService] Erreur pushIntervention : $e");
@@ -401,22 +485,25 @@ class SupabaseService {
   /// Récupère les interventions associées à un signalement
   Future<List<InterventionModel>> fetchInterventions(String reportId) async {
     final sb = client;
-    if (sb == null) return [];
+    if (sb == null) throw StateError('Supabase indisponible.');
 
     try {
       final List<dynamic> response = await _withTimeout(
-        sb.from('interventions')
+        sb
+            .from('interventions')
             .select()
             .eq('report_id', reportId)
             .order('intervention_date', ascending: false),
       );
 
       return response
-          .map((item) => InterventionModel.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => InterventionModel.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
     } catch (e) {
       debugPrint("❌ [SupabaseService] Erreur fetchInterventions : $e");
-      return [];
+      rethrow;
     }
   }
 
@@ -427,65 +514,35 @@ class SupabaseService {
   /// Téléverse la photo d'un caniveau vers Supabase Storage
   Future<String?> uploadPhoto(String localFilePath, String reportId) async {
     final sb = client;
-    if (sb == null) return null;
-
+    final user = sb?.auth.currentUser;
+    if (sb == null || user == null) return null;
     try {
-      final originalFile = File(localFilePath);
-      if (!await originalFile.exists()) return null;
-
-      // Compression + réduction de la taille avant envoi
-      final compressedFile = await _compressPhoto(originalFile);
-      final file = compressedFile ?? originalFile;
-
-      const extension = 'jpg';
-      final fileName = 'report_${reportId}_${DateTime.now().millisecondsSinceEpoch}.$extension';
-
+      final bytes = localFilePath.startsWith('data:')
+          ? base64Decode(localFilePath.split(',').last)
+          : await XFile(localFilePath).readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return null;
+      final resized = decoded.width > 800
+          ? img.copyResize(decoded, width: 800)
+          : decoded;
+      final compressed = img.encodeJpg(resized, quality: 60);
+      final fileName = '${user.id}/$reportId.jpg';
       await _withTimeout(
-        sb.storage.from('caniv-photos').upload(
-          fileName,
-          file,
-          fileOptions: const FileOptions(contentType: 'image/jpeg'),
-        ),
+        sb.storage
+            .from('caniv-photos')
+            .uploadBinary(
+              fileName,
+              compressed,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
+                upsert: true,
+              ),
+            ),
         timeoutSeconds: 30,
       );
-      final publicUrl = sb.storage.from('caniv-photos').getPublicUrl(fileName);
-      debugPrint("📸 [SupabaseService] Photo téléversée avec succès : $publicUrl");
-      return publicUrl;
+      return sb.storage.from('caniv-photos').getPublicUrl(fileName);
     } catch (e) {
-      debugPrint("⚠️ [SupabaseService] Erreur uploadPhoto : $e");
-      return null;
-    }
-  }
-
-  /// Compresse et redimensionne une photo : max 800px de large / JPEG qualité 60
-  Future<File?> _compressPhoto(File original) async {
-    try {
-      final bytes = await original.readAsBytes();
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) {
-        debugPrint("⚠️ [SupabaseService] Image non décodable, upload de l'original.");
-        return null;
-      }
-
-      var image = decoded;
-      if (image.width > 800) {
-        final ratio = 800 / image.width;
-        final newHeight = (image.height * ratio).round();
-        image = img.copyResize(image, width: 800, height: newHeight, interpolation: img.Interpolation.linear);
-      }
-
-      final encoded = img.encodeJpg(image, quality: 60);
-      debugPrint(
-        "📦 [SupabaseService] Photo compressée : ${decoded.width}x${decoded.height} "
-        "(${bytes.length ~/ 1024} Ko) -> ${image.width}x${image.height} (${encoded.length ~/ 1024} Ko)",
-      );
-
-      final dir = original.parent.path;
-      final tempFile = File('$dir/compressed_${DateTime.now().millisecondsSinceEpoch}.jpg');
-      await tempFile.writeAsBytes(encoded, flush: true);
-      return tempFile;
-    } catch (e) {
-      debugPrint("⚠️ [SupabaseService] Erreur compression photo : $e");
+      debugPrint('Photo upload failed: $e');
       return null;
     }
   }

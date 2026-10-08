@@ -1,7 +1,9 @@
-import 'dart:io';
+import '../../widgets/local_photo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../services/camera_service.dart';
@@ -61,8 +63,8 @@ class _NewReportScreenState extends State<NewReportScreen>
   Future<void> _fetchGpsCoordinates() async {
     setState(() => _isLoadingGps = true);
 
-    final Position? position =
-        await LocationService.instance.getCurrentLocation();
+    final Position? position = await LocationService.instance
+        .getCurrentLocation();
 
     if (!mounted) return;
 
@@ -72,22 +74,22 @@ class _NewReportScreenState extends State<NewReportScreen>
         _latitude = position.latitude;
         _longitude = position.longitude;
       } else {
-        _latitude = LocationService.defaultLatitude;
-        _longitude = LocationService.defaultLongitude;
+        _latitude = null;
+        _longitude = null;
       }
     });
   }
 
   Future<void> _takePhoto() async {
     final path = await CameraService.instance.takePhoto();
-    if (path != null) {
+    if (mounted && path != null) {
       setState(() => _photoPath = path);
     }
   }
 
   Future<void> _pickFromGallery() async {
     final path = await CameraService.instance.pickFromGallery();
-    if (path != null) {
+    if (mounted && path != null) {
       setState(() => _photoPath = path);
     }
   }
@@ -105,7 +107,8 @@ class _NewReportScreenState extends State<NewReportScreen>
 
     final authProvider = context.read<AuthProvider>();
     final reportProvider = context.read<ReportProvider>();
-    final userId = authProvider.currentUser?.id ?? 'usr_anonyme';
+    final userId = authProvider.currentUser?.id;
+    if (userId == null) return;
 
     try {
       await reportProvider.createReport(
@@ -139,8 +142,11 @@ class _NewReportScreenState extends State<NewReportScreen>
     }
   }
 
-  void _showSnack(String message, Color color,
-      {Duration duration = const Duration(seconds: 3)}) {
+  void _showSnack(
+    String message,
+    Color color, {
+    Duration duration = const Duration(seconds: 3),
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -182,29 +188,41 @@ class _NewReportScreenState extends State<NewReportScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ─── Étape 1 : Photo ───
-                _buildSectionTitle("1", "Photo du caniveau",
-                    "Ajoutez une photo nette du caniveau obstrué"),
+                _buildSectionTitle(
+                  "1",
+                  "Photo du caniveau",
+                  "Ajoutez une photo nette du caniveau obstrué",
+                ),
                 const SizedBox(height: 12),
                 _buildPhotoSection(),
                 const SizedBox(height: 24),
 
                 // ─── Étape 2 : Position ───
-                _buildSectionTitle("2", "Position GPS",
-                    "Récupérée automatiquement"),
+                _buildSectionTitle(
+                  "2",
+                  "Position GPS",
+                  "Récupérée automatiquement",
+                ),
                 const SizedBox(height: 12),
                 _buildGpsSection(),
                 const SizedBox(height: 24),
 
                 // ─── Étape 3 : Niveau ───
-                _buildSectionTitle("3", "Niveau d'obstruction",
-                    "Sélectionnez le niveau correspondant"),
+                _buildSectionTitle(
+                  "3",
+                  "Niveau d'obstruction",
+                  "Sélectionnez le niveau correspondant",
+                ),
                 const SizedBox(height: 12),
                 _buildObstructionSection(),
                 const SizedBox(height: 24),
 
                 // ─── Étape 4 : Observation ───
-                _buildSectionTitle("4", "Observation / Détails",
-                    "Décrivez ce que vous observez"),
+                _buildSectionTitle(
+                  "4",
+                  "Observation / Détails",
+                  "Décrivez ce que vous observez",
+                ),
                 const SizedBox(height: 12),
                 _buildObservationSection(),
                 const SizedBox(height: 28),
@@ -318,10 +336,7 @@ class _NewReportScreenState extends State<NewReportScreen>
             decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFFE2E8F0),
-                width: 1.2,
-              ),
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
             ),
             child: _photoPath != null
                 ? ClipRRect(
@@ -329,10 +344,7 @@ class _NewReportScreenState extends State<NewReportScreen>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(
-                          File(_photoPath!),
-                          fit: BoxFit.cover,
-                        ),
+                        LocalPhoto(_photoPath!, fit: BoxFit.cover),
                         Positioned(
                           top: 8,
                           right: 8,
@@ -361,7 +373,9 @@ class _NewReportScreenState extends State<NewReportScreen>
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppConstants.primaryBlue.withValues(alpha: 0.10),
+                          color: AppConstants.primaryBlue.withValues(
+                            alpha: 0.10,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -445,8 +459,9 @@ class _NewReportScreenState extends State<NewReportScreen>
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color:
-                      isPrimary ? Colors.white : AppConstants.primaryDarkBlue,
+                  color: isPrimary
+                      ? Colors.white
+                      : AppConstants.primaryDarkBlue,
                 ),
               ),
             ],
@@ -493,8 +508,12 @@ class _NewReportScreenState extends State<NewReportScreen>
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              hasGps ? Icons.location_on_rounded : Icons.location_searching_rounded,
-              color: hasGps ? AppConstants.accentGreen : AppConstants.primaryBlue,
+              hasGps
+                  ? Icons.location_on_rounded
+                  : Icons.location_searching_rounded,
+              color: hasGps
+                  ? AppConstants.accentGreen
+                  : AppConstants.primaryBlue,
               size: 24,
             ),
           ),
@@ -550,7 +569,10 @@ class _NewReportScreenState extends State<NewReportScreen>
           ),
           IconButton(
             tooltip: "Rafraîchir le GPS",
-            icon: const Icon(Icons.refresh_rounded, color: AppConstants.primaryBlue),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: AppConstants.primaryBlue,
+            ),
             onPressed: _isLoadingGps ? null : _fetchGpsCoordinates,
           ),
         ],
@@ -656,9 +678,7 @@ class _NewReportScreenState extends State<NewReportScreen>
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: isSelected
-                          ? color
-                          : AppConstants.primaryDarkBlue,
+                      color: isSelected ? color : AppConstants.primaryDarkBlue,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -688,8 +708,11 @@ class _NewReportScreenState extends State<NewReportScreen>
                 ),
               ),
               child: isSelected
-                  ? const Icon(Icons.check_rounded,
-                      color: Colors.white, size: 14)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    )
                   : null,
             ),
           ],
@@ -721,12 +744,8 @@ class _NewReportScreenState extends State<NewReportScreen>
         maxLines: 4,
         maxLength: 500,
         decoration: const InputDecoration(
-          hintText:
-              "Décrivez les types de déchets (plastiques, gravats, sable) et repères visuels...",
-          hintStyle: TextStyle(
-            color: Color(0xFF94A3B8),
-            fontSize: 13,
-          ),
+          hintText: "Décrivez les types de déchets (plastiques, gravats, sable) et repères visuels...",
+          hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
           border: InputBorder.none,
           contentPadding: EdgeInsets.all(16),
           counterStyle: TextStyle(

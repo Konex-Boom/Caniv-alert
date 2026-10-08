@@ -1,7 +1,9 @@
-import 'dart:io';
+import '../../widgets/local_photo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/report_model.dart';
 import '../../models/intervention_model.dart';
 import '../../providers/auth_provider.dart';
@@ -33,9 +35,9 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
   }
 
   Future<void> _loadInterventions() async {
-    final list = await context
-        .read<ReportProvider>()
-        .getInterventions(_currentReport.id);
+    final list = await context.read<ReportProvider>().getInterventions(
+      _currentReport.id,
+    );
     if (mounted) {
       setState(() {
         _interventions = list;
@@ -49,12 +51,15 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
     });
 
     try {
-      await context
-          .read<ReportProvider>()
-          .updateReportStatus(_currentReport.id, newStatus);
+      await context.read<ReportProvider>().updateReportStatus(
+        _currentReport.id,
+        newStatus,
+      );
       setState(() {
         _currentReport = _currentReport.copyWith(
-            status: newStatus, updatedAt: DateTime.now());
+          status: newStatus,
+          updatedAt: DateTime.now(),
+        );
       });
 
       if (!mounted) return;
@@ -62,7 +67,8 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              "Statut mis à jour : ${AppConstants.statusLabel(newStatus)}"),
+            "Statut mis à jour : ${AppConstants.statusLabel(newStatus)}",
+          ),
           backgroundColor: AppConstants.accentGreen,
         ),
       );
@@ -94,11 +100,14 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
           builder: (context, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: const Row(
                 children: [
-                  Icon(Icons.check_circle_rounded,
-                      color: AppConstants.accentGreen),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: AppConstants.accentGreen,
+                  ),
                   SizedBox(width: 8),
                   Text("Marquer comme résolu", style: TextStyle(fontSize: 16)),
                 ],
@@ -110,8 +119,10 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
                   children: [
                     const Text(
                       "Date de l'intervention :",
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     OutlinedButton.icon(
@@ -129,22 +140,24 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
                         }
                       },
                       icon: const Icon(Icons.calendar_month_rounded, size: 16),
-                      label:
-                          Text(DateFormat('dd/MM/yyyy').format(selectedDate)),
+                      label: Text(
+                        DateFormat('dd/MM/yyyy').format(selectedDate),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     const Text(
                       "Rapport / Commentaire (facultatif) :",
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: commentController,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        hintText:
-                            "Facultatif — Ex: Équipe technique dépêchée sur place. Curage de 15 mètres de caniveau.",
+                        hintText: "Facultatif — Ex: Équipe technique dépêchée sur place. Curage de 15 mètres de caniveau.",
                       ),
                     ),
                   ],
@@ -155,7 +168,7 @@ class _ManageReportScreenState extends State<ManageReportScreen> {
                   onPressed: () => Navigator.of(dialogContext).pop(),
                   child: const Text("Annuler"),
                 ),
-ElevatedButton(
+                ElevatedButton(
                   onPressed: () async {
                     final adminId =
                         context.read<AuthProvider>().currentUser?.id ?? 'admin';
@@ -169,25 +182,26 @@ ElevatedButton(
                     if (comment.isNotEmpty) {
                       // Résolu + trace d'intervention (date + rapport)
                       await context.read<ReportProvider>().addIntervention(
-                            reportId: _currentReport.id,
-                            adminId: adminId,
-                            comment: comment,
-                            interventionDate: selectedDate,
-                            newStatus: AppConstants.statusResolved,
-                          );
+                        reportId: _currentReport.id,
+                        adminId: adminId,
+                        comment: comment,
+                        interventionDate: selectedDate,
+                        newStatus: AppConstants.statusResolved,
+                      );
                     } else {
                       // Résolution rapide sans détail
-                      await context
-                          .read<ReportProvider>()
-                          .updateReportStatus(
-                              _currentReport.id, AppConstants.statusResolved);
+                      await context.read<ReportProvider>().updateReportStatus(
+                        _currentReport.id,
+                        AppConstants.statusResolved,
+                      );
                     }
 
                     if (!context.mounted) return;
 
                     setState(() {
                       _currentReport = _currentReport.copyWith(
-                          status: AppConstants.statusResolved);
+                        status: AppConstants.statusResolved,
+                      );
                     });
 
                     if (comment.isNotEmpty) {
@@ -207,7 +221,8 @@ ElevatedButton(
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: AppConstants.accentGreen),
+                    backgroundColor: AppConstants.accentGreen,
+                  ),
                   child: const Text("Marquer comme résolu"),
                 ),
               ],
@@ -246,8 +261,10 @@ ElevatedButton(
               // 1. Vérifier (En attente -> Vérifié)
               if (_currentReport.status == AppConstants.statusPending)
                 ListTile(
-                  leading: const Icon(Icons.verified_rounded,
-                      color: AppConstants.primaryBlue),
+                  leading: const Icon(
+                    Icons.verified_rounded,
+                    color: AppConstants.primaryBlue,
+                  ),
                   title: const Text("Vérifier le signalement"),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -257,11 +274,14 @@ ElevatedButton(
               // 2. Marquer comme résolu (avec détail d'intervention facultatif)
               if (_currentReport.status != AppConstants.statusResolved)
                 ListTile(
-                  leading: const Icon(Icons.check_circle_rounded,
-                      color: AppConstants.accentGreen),
+                  leading: const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppConstants.accentGreen,
+                  ),
                   title: const Text("Marquer comme « Résolu »"),
                   subtitle: const Text(
-                      "Résoudre + rapport de l'intervention (facultatif)"),
+                    "Résoudre + rapport de l'intervention (facultatif)",
+                  ),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _showResolveDialog();
@@ -271,8 +291,10 @@ ElevatedButton(
               if (_currentReport.status != AppConstants.statusRejected &&
                   _currentReport.status != AppConstants.statusResolved)
                 ListTile(
-                  leading: const Icon(Icons.cancel_rounded,
-                      color: AppConstants.dangerRed),
+                  leading: const Icon(
+                    Icons.cancel_rounded,
+                    color: AppConstants.dangerRed,
+                  ),
                   title: const Text(
                     "Rejeter le signalement",
                     style: TextStyle(color: AppConstants.dangerRed),
@@ -296,8 +318,11 @@ ElevatedButton(
         height: 180,
         color: const Color(0xFFE2E8F0),
         child: const Center(
-          child: Icon(Icons.broken_image,
-              size: 40, color: AppConstants.textSecondary),
+          child: Icon(
+            Icons.broken_image,
+            size: 40,
+            color: AppConstants.textSecondary,
+          ),
         ),
       );
     }
@@ -311,21 +336,13 @@ ElevatedButton(
             const Center(child: Icon(Icons.broken_image)),
       );
     }
-    final file = File(photoPath);
-    if (file.existsSync()) {
-      return Image.file(
-        file,
-        height: 200,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
-            const Center(child: Icon(Icons.broken_image)),
-      );
-    }
-    return Container(
-      height: 180,
-      color: const Color(0xFFE2E8F0),
-      child: const Center(child: Icon(Icons.broken_image)),
+    return LocalPhoto(
+      photoPath,
+      height: 200,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) =>
+          const Center(child: Icon(Icons.broken_image)),
     );
   }
 
@@ -338,9 +355,7 @@ ElevatedButton(
       onPopInvokedWithResult: (didPop, result) {},
       child: Scaffold(
         backgroundColor: AppConstants.backgroundLight,
-        appBar: AppBar(
-          title: const Text("Gestion du signalement"),
-        ),
+        appBar: AppBar(title: const Text("Gestion du signalement")),
         body: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +374,8 @@ ElevatedButton(
                       children: [
                         StatusBadge(status: _currentReport.status),
                         ObstructionBadge(
-                            level: _currentReport.obstructionLevel),
+                          level: _currentReport.obstructionLevel,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -367,8 +383,10 @@ ElevatedButton(
                     // Observation
                     const Text(
                       "Observation du citoyen :",
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -381,7 +399,9 @@ ElevatedButton(
                     Text(
                       "Reçu le ${dateFormat.format(_currentReport.createdAt)}",
                       style: const TextStyle(
-                          fontSize: 12, color: AppConstants.textSecondary),
+                        fontSize: 12,
+                        color: AppConstants.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 22),
 
@@ -400,9 +420,11 @@ ElevatedButton(
 
                     if (_isLoading)
                       const Center(
-                          child: Padding(
-                              padding: EdgeInsets.all(20),
-                              child: CircularProgressIndicator()))
+                        child: Padding(
+                          padding: EdgeInsets.all(20),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
                     else
                       SizedBox(
                         width: double.infinity,
@@ -412,8 +434,7 @@ ElevatedButton(
                           label: const Text("Actions"),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppConstants.primaryDarkBlue,
-                            padding:
-                                const EdgeInsets.symmetric(vertical: 13),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
                         ),
                       ),
@@ -438,7 +459,9 @@ ElevatedButton(
                         child: Text(
                           "Aucune intervention enregistrée pour ce caniveau.",
                           style: TextStyle(
-                              color: AppConstants.textSecondary, fontSize: 13),
+                            color: AppConstants.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                       )
                     else
@@ -461,28 +484,36 @@ ElevatedButton(
                                     children: [
                                       const Row(
                                         children: [
-                                          Icon(Icons.build_circle,
-                                              size: 16,
-                                              color: AppConstants.primaryBlue),
+                                          Icon(
+                                            Icons.build_circle,
+                                            size: 16,
+                                            color: AppConstants.primaryBlue,
+                                          ),
                                           SizedBox(width: 6),
-                                          Text("Intervention réalisée",
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 13)),
+                                          Text(
+                                            "Intervention réalisée",
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                       Text(
                                         DateFormat('dd/MM/yyyy')
                                             .format(item.interventionDate),
                                         style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppConstants.textSecondary),
+                                          fontSize: 11,
+                                          color: AppConstants.textSecondary,
+                                        ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  Text(item.comment,
-                                      style: const TextStyle(fontSize: 13)),
+                                  Text(
+                                    item.comment,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
                                 ],
                               ),
                             ),

@@ -1,5 +1,7 @@
+import 'package:uuid/uuid.dart';
+
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+
 import '../database/db_helper.dart';
 import '../models/intervention_model.dart';
 import '../services/supabase_service.dart';
@@ -20,7 +22,7 @@ class InterventionRepository {
     required DateTime interventionDate,
   }) async {
     final now = DateTime.now();
-    final newId = 'int_${now.millisecondsSinceEpoch}';
+    final newId = const Uuid().v4();
 
     final intervention = InterventionModel(
       id: newId,
@@ -39,7 +41,7 @@ class InterventionRepository {
     try {
       final isOnline = await _syncService.isOnline();
       if (isOnline && _supabaseService.isConfigured) {
-        unawaited(_pushInBackground(intervention));
+        unawaited(_syncService.synchronize());
       }
     } catch (_) {
       // La synchronisation automatique reprendra cette intervention plus tard
@@ -48,20 +50,10 @@ class InterventionRepository {
     return intervention;
   }
 
-  /// Push d'une intervention vers Supabase en tâche de fond.
-  Future<void> _pushInBackground(InterventionModel intervention) async {
-    try {
-      final pushed = await _supabaseService.pushIntervention(intervention);
-      if (pushed) {
-        await _dbHelper.markInterventionAsSynced(intervention.id);
-      }
-    } catch (e) {
-      debugPrint("⚠️ [InterventionRepository] Push en arrière-plan échoué : $e");
-    }
-  }
-
   /// Récupère la liste des interventions liées à un signalement
-  Future<List<InterventionModel>> getInterventionsForReport(String reportId) async {
+  Future<List<InterventionModel>> getInterventionsForReport(
+    String reportId,
+  ) async {
     return await _dbHelper.getInterventionsByReportId(reportId);
   }
 }

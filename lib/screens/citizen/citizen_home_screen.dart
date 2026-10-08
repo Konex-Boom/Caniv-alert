@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../utils/constants.dart';
@@ -34,17 +35,14 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-    _fadeIn = CurvedAnimation(
-      parent: _entryController!,
-      curve: Curves.easeOut,
-    );
-    _slideUp = Tween<Offset>(
-      begin: const Offset(0, 0.05),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _entryController!,
-      curve: Curves.easeOutCubic,
-    ));
+    _fadeIn = CurvedAnimation(parent: _entryController!, curve: Curves.easeOut);
+    _slideUp = Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _entryController!,
+            curve: Curves.easeOutCubic,
+          ),
+        );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -91,16 +89,16 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
             ? AppConstants.accentGreen
             : AppConstants.warningOrange,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: const EdgeInsets.all(16),
       ),
     );
   }
 
-  void _handleLogout() {
-    context.read<AuthProvider>().logout();
+  Future<void> _handleLogout() async {
+    await context.read<AuthProvider>().logout();
+    if (!mounted) return;
+    context.read<ReportProvider>().resetSession();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -132,9 +130,11 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         .where((r) => r.status == AppConstants.statusResolved)
         .length;
     final inProgressCount = reports
-        .where((r) =>
-            r.status == AppConstants.statusProcessing ||
-            r.status == AppConstants.statusVerified)
+        .where(
+          (r) =>
+              r.status == AppConstants.statusProcessing ||
+              r.status == AppConstants.statusVerified,
+        )
         .length;
     final unsyncedCount = reports.where((r) => !r.isSynced).length;
 
@@ -196,9 +196,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         _buildSectionTitleWithAction(
           "Activites recentes",
           reports.isNotEmpty,
-          () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const MyReportsScreen()),
-          ),
+          () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const MyReportsScreen())),
         ),
         const SizedBox(height: 12),
         if (reports.isEmpty) _buildEmptyState() else _buildRecentList(reports),
@@ -347,8 +346,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppConstants.accentGreen
-                                    .withValues(alpha: 0.4),
+                                color: AppConstants.accentGreen.withValues(
+                                  alpha: 0.4,
+                                ),
                                 blurRadius: 16,
                                 offset: const Offset(0, 4),
                               ),
@@ -465,10 +465,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                   const SizedBox(height: 2),
                   const Text(
                     "Synchronisation automatique a la reconnexion",
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFFB45309),
-                    ),
+                    style: TextStyle(fontSize: 11, color: Color(0xFFB45309)),
                   ),
                 ],
               ),
@@ -508,9 +505,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
             icon: Icons.add_a_photo_rounded,
             label: "Signaler un caniveau",
             subtitle: "Prenez une photo, localisez, envoyez",
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const NewReportScreen()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const NewReportScreen())),
           ),
           const SizedBox(height: 12),
           Row(
@@ -520,9 +517,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                   icon: Icons.map_rounded,
                   label: "Carte",
                   color: AppConstants.primaryBlue,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MapScreen()),
-                  ),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const MapScreen())),
                 ),
               ),
               const SizedBox(width: 12),
@@ -532,9 +529,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                   label: "Mes signalements",
                   color: AppConstants.primaryDarkBlue,
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const MyReportsScreen(),
-                    ),
+                    MaterialPageRoute(builder: (_) => const MyReportsScreen()),
                   ),
                 ),
               ),
@@ -573,10 +568,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 18,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
             child: Row(
               children: [
                 Container(
@@ -640,10 +632,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: 16,
-            horizontal: 12,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
@@ -757,12 +746,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
   // STATS
   // ─────────────────────────────────────────────
 
-  Widget _buildStatsRow(
-    int total,
-    int pending,
-    int inProgress,
-    int resolved,
-  ) {
+  Widget _buildStatsRow(int total, int pending, int inProgress, int resolved) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -811,10 +795,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: color.withValues(alpha: 0.15),
-            width: 1,
-          ),
+          border: Border.all(color: color.withValues(alpha: 0.15), width: 1),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),

@@ -21,6 +21,8 @@ dependencies:
   # Connexion Google
   google_sign_in: ^6.2.2
 
+  uuid: 4.6.0
+
   # Gestion d'etat
   provider: ^6.1.2
 
@@ -53,6 +55,7 @@ dependencies:
   cupertino_icons: ^1.0.8
 
 dev_dependencies:
+  sqflite_common_ffi: 2.4.2+1
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
